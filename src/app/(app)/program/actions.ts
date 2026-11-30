@@ -99,7 +99,8 @@ export async function createProgram(_prev: GenerateState, formData: FormData): P
   }
 
   revalidatePath("/", "layout");
-  redirect(program.uncovered.length ? `/program?mangler=${program.uncovered.join(",")}` : "/program");
+  // ny=1: vis forklaringen af progression og hvile lige efter oprettelsen
+  redirect(program.uncovered.length ? `/program?ny=1&mangler=${program.uncovered.join(",")}` : "/program?ny=1");
 }
 
 /** Start et pas (eller fortsæt et åbent) */

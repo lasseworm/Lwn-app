@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/gyms";
 import { loadCatalog, loadGymEquipment } from "@/lib/training/data";
 import { loadTypeFor } from "@/lib/training/generator";
-import { evaluate, prescribe, type PerformedSet, type ProgressState } from "@/lib/training/progression";
+import { evaluate, prescribe, repStepFor, type PerformedSet, type ProgressState } from "@/lib/training/progression";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isUuid = (v: unknown): v is string => typeof v === "string" && UUID_RE.test(v);
@@ -153,8 +153,8 @@ export async function finishWorkout(workoutId: string, items: FinishItem[]): Pro
     const pe = item.programExerciseId ? planById.get(item.programExerciseId) : undefined;
     const plan =
       pe && pe.exercise_id === ex.id
-        ? { sets: pe.sets ?? ex.default_sets, repMin: pe.rep_min ?? ex.default_rep_min, repMax: pe.rep_max ?? ex.default_rep_max }
-        : { sets: pe?.sets ?? ex.default_sets, repMin: ex.default_rep_min, repMax: ex.default_rep_max };
+        ? { sets: pe.sets ?? ex.default_sets, repMin: pe.rep_min ?? ex.default_rep_min, repMax: pe.rep_max ?? ex.default_rep_max, repStep: repStepFor(ex.measure) }
+        : { sets: pe?.sets ?? ex.default_sets, repMin: ex.default_rep_min, repMax: ex.default_rep_max, repStep: repStepFor(ex.measure) };
 
     const load = loadTypeFor(ex.machine_type_slug, ex.machine_category, eq.weight_step_kg != null);
     const state = (progressMap.get(key) as ProgressState | undefined) ?? null;

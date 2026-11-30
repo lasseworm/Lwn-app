@@ -52,7 +52,11 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
           </p>
           {until && (
             <p className="text-base text-muted">
-              {sub.cancel_at_period_end ? t.pro.endsOn(until) : t.pro.renewsOn(until)}
+              {sub.cancel_at_period_end
+                ? t.pro.endsOn(until)
+                : sub.status === "trialing"
+                  ? t.pro.trialEnds(until)
+                  : t.pro.renewsOn(until)}
             </p>
           )}
           <form action={openPortal} className="mt-5">
@@ -72,6 +76,7 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
           <form action={startCheckout} className="mt-5">
             <Button type="submit">{hasCustomer ? t.pro.subscribe : t.pro.startTrial}</Button>
           </form>
+          {!hasCustomer && <p className="mt-3 text-sm text-muted">{t.pro.noCardNeeded}</p>}
           <p className="mt-3 text-sm text-muted">{t.pro.cancelAnytime}</p>
           {sub?.status === "past_due" && (
             <form action={openPortal} className="mt-3">

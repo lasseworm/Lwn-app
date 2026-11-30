@@ -2,7 +2,7 @@
  * Dobbelt progression pr. øvelse (LWN-byggeplan afsnit 3.2).
  *
  * - Alle sæt nået med rep_max → næste gyldige vægttrin, reps tilbage til rep_min.
- * - Ellers, når alle sæt når målet → +1 rep næste gang.
+ * - Ellers, når alle sæt når målet → +1 rep næste gang (tidsbaserede øvelser: +5 sek.).
  * - Mislykket pas → samme mål igen. Aldrig automatisk nedsættelse eller nulstilling.
  * - "Progression virkede ikke" → næste gang bruges sidste vellykkede niveau uændret (hold_level).
  *   Når det niveau gennemføres, nulstilles hold_level, og progressionen fortsætter derfra.
@@ -31,7 +31,16 @@ export const PROGRESSION_CONFIG = {
  */
 export type LoadType = "weighted" | "bodyweight" | "assisted";
 
-export type PlanTarget = { sets: number; repMin: number; repMax: number };
+/**
+ * repStep: hvor meget målet stiger, når alle sæt lykkes uden at nå toppen.
+ * 1 for gentagelser; 5 for tidsbaserede øvelser (sekunder). Mangler = 1.
+ */
+export type PlanTarget = { sets: number; repMin: number; repMax: number; repStep?: number };
+
+/** Trin for tidsbaserede sæt (sekunder) */
+export const SECONDS_STEP = 5;
+
+export const repStepFor = (measure: string | null | undefined) => (measure === "seconds" ? SECONDS_STEP : 1);
 
 export type ProgressState = {
   current_weight_kg: number | null;
@@ -233,7 +242,7 @@ export function evaluate(
     }
   } else {
     next.current_weight_kg = levelWeight;
-    next.current_reps = clamp(minReps + 1, plan.repMin, plan.repMax);
+    next.current_reps = clamp(minReps + (plan.repStep ?? 1), plan.repMin, plan.repMax);
   }
   return next;
 }
