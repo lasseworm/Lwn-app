@@ -7,6 +7,7 @@ import {
   recordsInRange,
   shouldOfferProgramReview,
   summarize,
+  trainingHours,
   type SetRow,
   type WorkoutRow,
 } from "./stats";
@@ -136,5 +137,20 @@ describe("shouldOfferProgramReview (12 uger)", () => {
   it("ikke mens spørgsmålet er udsat", () => {
     expect(shouldOfferProgramReview({ ...base, snoozedUntil: ago(-7) })).toBe(false);
     expect(shouldOfferProgramReview({ ...base, snoozedUntil: ago(1) })).toBe(true);
+  });
+});
+
+describe("trainingHours", () => {
+  it("lægger afsluttede pas sammen og springer åbne over", () => {
+    const h = trainingHours([
+      { started_at: "2026-11-20T10:00:00Z", finished_at: "2026-11-20T11:00:00Z" },
+      { started_at: "2026-11-21T10:00:00Z", finished_at: "2026-11-21T10:30:00Z" },
+      { started_at: "2026-11-22T10:00:00Z", finished_at: null },
+    ]);
+    expect(h).toBeCloseTo(1.5);
+  });
+
+  it("begrænser et glemt pas til højst 3 timer", () => {
+    expect(trainingHours([{ started_at: "2026-11-20T10:00:00Z", finished_at: "2026-11-21T10:00:00Z" }])).toBe(3);
   });
 });

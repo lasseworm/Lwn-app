@@ -25,14 +25,16 @@ export function BottomNav() {
         {items.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
-            <li key={href} className="flex-1">
+            <li key={href} className="flex-1 px-1 py-1.5">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${
-                  active ? "text-accent-text" : "text-muted"
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-semibold transition-colors ${
+                  active ? "bg-accent/10 text-accent-text" : "text-muted hover:text-foreground"
                 }`}
               >
+                {/* Orange markering over det aktive punkt */}
+                {active && <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-accent" />}
                 <Icon aria-hidden size={24} strokeWidth={active ? 2.5 : 2} />
                 {label}
               </Link>
