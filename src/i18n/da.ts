@@ -165,7 +165,7 @@ export const da = {
     stepType: "Type",
     stepWeights: "Vægte",
     photoIntro: "Tag et billede af maskinen, så foreslår vi typen. Du kan også springe billedet over og vælge selv.",
-    onlyEquipment: "Billedet viser kun udstyr – ingen personer.",
+    onlyEquipment: "Jeg tager billedet, så der ikke er personer med.",
     onlyEquipmentHint: "Billeder kan ses af andre brugere af centret. Tag billedet, så ingen personer er med.",
     takePhoto: "Tag foto",
     fromGallery: "Vælg fra galleri",
