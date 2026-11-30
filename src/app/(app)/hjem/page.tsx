@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Button, ButtonLink, Card, Logo } from "@/components/ui";
+import Image from "next/image";
+import { Button, ButtonLink, Card } from "@/components/ui";
 import { dayMuscles, lastFinishedSession, loadActiveProgram, nextProgramDay, openWorkout } from "@/lib/training/data";
 import { restAdvice, restFriendlyDay } from "@/lib/training/recovery";
 import { RestNotice } from "@/components/rest-notice";
 import { createProgram, startWorkout } from "../program/actions";
 import { snoozeReview } from "../profil/actions";
-import { shouldOfferProgramReview } from "@/lib/training/stats";
+import { percentChange, periodRanges, shouldOfferProgramReview, summarize, trainingHours, type SetRow } from "@/lib/training/stats";
 import { tipOfTheDay } from "@/content/tips";
 import Link from "next/link";
-import { Lightbulb } from "lucide-react";
+import { ArrowRight, CalendarCheck, ChevronRight, Clock, Dumbbell, Lightbulb, Settings, Trophy, type LucideIcon } from "lucide-react";
 import { ReviewForm } from "./review-form";
 import { createClient } from "@/lib/supabase/server";
-import { signOut } from "@/app/login/actions";
 import { t } from "@/i18n";
 
 export const metadata: Metadata = { title: t.nav.home };
@@ -71,22 +71,115 @@ export default async function HomePage() {
   }
   const tip = tipOfTheDay(now);
 
+  // Din fremgang: pas i alt, træningstid i alt og løftet vægt de seneste 30 dage mod de 30 før
+  const { data: finished } = await supabase
+    .from("workouts")
+    .select("id, started_at, finished_at")
+    .eq("user_id", user.id)
+    .not("finished_at", "is", null);
+  const done = finished ?? [];
+  const { current, previous } = periodRanges("month", now);
+  const recent = done
+    .filter((w) => new Date(w.finished_at!) > previous.from)
+    .map((w) => ({ id: w.id, finished_at: w.finished_at! }));
+  let volumeChange: number | null = null;
+  if (recent.length > 0) {
+    const { data: setRows } = await supabase
+      .from("workout_sets")
+      .select("workout_id, exercise_id, weight_kg, reps, completed, is_warmup")
+      .in(
+        "workout_id",
+        recent.map((w) => w.id),
+      );
+    const sets: SetRow[] = (setRows ?? []).map((s) => ({
+      workout_id: s.workout_id ?? "",
+      exercise_id: s.exercise_id ?? "",
+      weight_kg: s.weight_kg,
+      reps: s.reps ?? 0,
+      completed: !!s.completed,
+      is_warmup: !!s.is_warmup,
+    }));
+    volumeChange = percentChange(
+      summarize(recent, sets, current, null).volumeKg,
+      summarize(recent, sets, previous, null).volumeKg,
+    );
+  }
+  const stats: { icon: LucideIcon; value: string; label: string }[] = [
+    { icon: CalendarCheck, value: String(done.length), label: t.home.statWorkouts },
+    { icon: Clock, value: t.home.hoursValue(trainingHours(done)), label: t.home.statHours },
+    {
+      icon: Trophy,
+      value: volumeChange === null ? "–" : `${volumeChange > 0 ? "+" : ""}${volumeChange} %`,
+      label: t.home.statVolume,
+    },
+  ];
+
+  // Din plan: uge regnes fra programmets start, dag = placering i programmet
+  const planDay = open ? program?.days.find((d) => d.id === open.program_day_id) ?? null : next;
+  const planWeek = program?.generated_at
+    ? Math.floor((now.getTime() - new Date(program.generated_at).getTime()) / (7 * 86_400_000)) + 1
+    : 1;
+  const planDayNumber = planDay && program ? program.days.findIndex((d) => d.id === planDay.id) + 1 : 0;
+  const returning = done.length > 0;
+
   return (
-    <main className="space-y-5">
-      <header className="flex items-center justify-between">
-        <Logo className="h-10" eager />
-        <form action={signOut}>
-          <button type="submit" className="min-h-11 rounded-xl px-3 text-sm font-semibold text-muted hover:text-foreground">
-            {t.home.signOut}
-          </button>
-        </form>
+    <main className="space-y-6">
+      <header className="flex items-center gap-3">
+        <Image src="/brand/icon-192.png" alt={`${t.app.name} – ${t.app.fullName}`} width={56} height={56} loading="eager" className="size-14 rounded-2xl" />
+        <p className="border-l border-border pl-3 font-heading text-sm font-bold uppercase leading-tight tracking-wide">
+          Learn. Workout.
+          <br />
+          Never Quit.
+        </p>
+        <Link
+          href="/profil"
+          aria-label={t.home.settings}
+          className="ml-auto inline-flex size-11 items-center justify-center rounded-xl text-muted hover:text-foreground"
+        >
+          <Settings aria-hidden size={24} />
+        </Link>
       </header>
 
-      <section>
-        <h1 className="text-3xl font-black tracking-tight">{t.home.greeting(profile?.display_name)}</h1>
-        <p className="mt-1 text-sm text-muted">
-          {t.home.signedInAs} {user.email}
-        </p>
+      {/* Hero: mørk i både lys og mørk tilstand, med diskret orange stribe som på forsiden */}
+      <section className="relative isolate overflow-hidden rounded-3xl bg-[#111214] px-5 pb-5 pt-24 text-white">
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_25%,black_70%,transparent)]"
+        >
+          <div className="absolute -right-16 -top-1/4 h-[160%] w-32 rotate-[28deg] bg-[#ff8a00]/[0.14]" />
+          <div className="absolute right-6 -top-1/4 h-[160%] w-1.5 rotate-[28deg] bg-[#ff8a00]/60" />
+        </div>
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#111214] via-[#111214]/40 to-transparent" />
+
+        <h1 className="text-4xl font-extrabold leading-tight">
+          {returning ? t.home.welcomeBack(profile?.display_name) : t.home.welcomeNew(profile?.display_name)}
+        </h1>
+        <p className="mt-1 text-lg text-[#e6e6e6]">{returning ? t.home.heroSub : t.home.heroSubNew}</p>
+
+        <div className="mt-6">
+          {open ? (
+            <ButtonLink href={`/traening/${open.id}`} className="shadow-lg shadow-[#ff8a00]/20">
+              {t.workout.resume}
+              <ArrowRight aria-hidden size={20} />
+            </ButtonLink>
+          ) : next ? (
+            <form action={startWorkout}>
+              <input type="hidden" name="dayId" value={next.id} />
+              <Button type="submit" className="shadow-lg shadow-[#ff8a00]/20">
+                {t.workout.startNow}
+                <ArrowRight aria-hidden size={20} />
+              </Button>
+            </form>
+          ) : (
+            <ButtonLink
+              href={!onboarded ? "/onboarding" : !gym ? "/center/find" : equipmentCount === 0 ? "/center/tilfoej" : "/program"}
+              className="shadow-lg shadow-[#ff8a00]/20"
+            >
+              {!onboarded ? t.workout.getStarted : !gym ? t.gym.chooseGym : equipmentCount === 0 ? t.gym.addMachine : t.program.generate}
+              <ArrowRight aria-hidden size={20} />
+            </ButtonLink>
+          )}
+        </div>
       </section>
 
       {offerReview && (
@@ -104,47 +197,50 @@ export default async function HomePage() {
         </Card>
       )}
 
-      <Card>
-        <h2 className="text-sm font-semibold uppercase tracking-widest text-muted">{t.home.nextUp}</h2>
-        {open ? (
+      <section aria-labelledby="plan-heading" className="space-y-3">
+        <h2 id="plan-heading" className="text-2xl font-bold">
+          {t.home.yourPlan}
+        </h2>
+        {planDay ? (
           <>
-            <p className="mt-2 text-2xl font-black tracking-tight">
-              {program?.days.find((d) => d.id === open.program_day_id)?.name ?? t.home.nextUp}
-            </p>
-            <ButtonLink href={`/traening/${open.id}`} className="mt-5">
-              {t.workout.resume}
-            </ButtonLink>
-          </>
-        ) : next ? (
-          <>
-            <p className="mt-2 text-2xl font-black tracking-tight">{next.name}</p>
-            <p className="text-base text-muted">
-              {t.program.exercisesCount(next.program_exercises.length)}
-            </p>
-            {advice && (
-              <div className="mt-4">
-                <RestNotice advice={advice} alternative={restDay?.name} />
-              </div>
-            )}
-            <form action={startWorkout} className="mt-5">
-              <input type="hidden" name="dayId" value={next.id} />
-              <Button type="submit">{t.workout.startNow}</Button>
-            </form>
+            <Link href="/program" className="flex min-h-20 items-center gap-4 rounded-2xl border border-border bg-surface p-4 hover:border-accent/50">
+              <Dumbbell aria-hidden size={32} className="shrink-0 text-accent" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-lg font-bold">{planDay.name}</span>
+                <span className="block text-sm text-muted">
+                  {t.home.planWeekDay(planWeek, planDayNumber)} · {t.program.exercisesCount(planDay.program_exercises.length)}
+                </span>
+              </span>
+              <ChevronRight aria-hidden size={22} className="shrink-0 text-muted" />
+            </Link>
+            {advice && !open && <RestNotice advice={advice} alternative={restDay?.name} />}
           </>
         ) : (
-          <>
-            <p className="mt-3 text-base leading-relaxed">
+          <Card>
+            <p className="text-base leading-relaxed">
               {!onboarded ? t.program.needsProfile : !gym ? t.program.needsGym : equipmentCount === 0 ? t.program.needsEquipment : t.home.noProgramYet}
             </p>
-            <ButtonLink
-              href={!onboarded ? "/onboarding" : !gym ? "/center/find" : equipmentCount === 0 ? "/center/tilfoej" : "/program"}
-              className="mt-5"
-            >
-              {!onboarded ? t.workout.getStarted : !gym ? t.gym.chooseGym : equipmentCount === 0 ? t.gym.addMachine : t.program.generate}
-            </ButtonLink>
-          </>
+          </Card>
         )}
-      </Card>
+      </section>
+
+      <section aria-labelledby="progress-heading" className="space-y-3">
+        <h2 id="progress-heading" className="text-2xl font-bold">
+          {t.home.yourProgress}
+        </h2>
+        <Link href="/fremgang" className="grid grid-cols-3 gap-3">
+          {stats.map(({ icon: Icon, value, label }) => (
+            <span key={label} className="flex flex-col items-center rounded-2xl border border-border bg-surface px-2 py-4 text-center">
+              <Icon aria-hidden size={28} className="text-accent" />
+              <span className="mt-2 text-2xl font-extrabold tabular-nums">{value}</span>
+              <span className="text-sm text-muted">{label}</span>
+            </span>
+          ))}
+        </Link>
+        <p className="text-xs text-muted">{t.home.statVolumeHint}</p>
+      </section>
+
+      <h2 className="pt-2 text-2xl font-bold">{t.home.moreTitle}</h2>
 
       <Card className="border-accent/40">
         <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-muted">

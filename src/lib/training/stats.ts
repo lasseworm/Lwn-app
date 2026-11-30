@@ -73,6 +73,20 @@ export function summarize(
 }
 
 /** Ændring i procent (afrundet); null hvis der intet var at sammenligne med */
+/** Højeste varighed, et enkelt pas tæller med – et glemt, åbent pas må ikke puste tallet op */
+export const MAX_SESSION_HOURS = 3;
+
+/** Samlet træningstid i timer (afsluttede pas; hvert pas højst MAX_SESSION_HOURS) */
+export function trainingHours(sessions: { started_at: string | null; finished_at: string | null }[]): number {
+  let ms = 0;
+  for (const s of sessions) {
+    if (!s.started_at || !s.finished_at) continue;
+    const d = new Date(s.finished_at).getTime() - new Date(s.started_at).getTime();
+    if (d > 0) ms += Math.min(d, MAX_SESSION_HOURS * 3_600_000);
+  }
+  return ms / 3_600_000;
+}
+
 export function percentChange(current: number, previous: number): number | null {
   if (previous === 0) return current === 0 ? 0 : null;
   return Math.round(((current - previous) / previous) * 100);
