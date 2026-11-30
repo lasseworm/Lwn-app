@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink, Card } from "@/components/ui";
 import { requireUser } from "@/lib/gyms";
-import { loadActiveProgram, nextProgramDay, openWorkout } from "@/lib/training/data";
+import { dayMuscles, lastFinishedSession, loadActiveProgram, nextProgramDay, openWorkout } from "@/lib/training/data";
+import { restAdvice, restFriendlyDay } from "@/lib/training/recovery";
+import { RestNotice } from "@/components/rest-notice";
 import { t } from "@/i18n";
 import { GenerateForm } from "./generate-form";
 import { startWorkout } from "./actions";
@@ -81,12 +83,33 @@ export default async function ProgramPage(props: PageProps<"/program">) {
   const progressMap = new Map((progress ?? []).map((p) => [progressKey(p.exercise_id, p.equipment_id), p]));
 
   const missing = typeof sp.mangler === "string" ? sp.mangler.split(",").map((g) => t.program.muscleGroups[g] ?? g) : [];
+  const isNew = sp.ny === "1";
+
+  // Hvile: rammer næste pas de samme muskler som sidste pas for under 48 timer siden?
+  const last = open ? null : await lastFinishedSession(supabase, user.id);
+  const advice = next ? restAdvice(last, dayMuscles(next)) : null;
+  const restDay =
+    advice && next
+      ? restFriendlyDay(
+          last,
+          program.days.map((d) => ({ ...d, muscles: dayMuscles(d) })),
+          next.id,
+        )
+      : null;
 
   return (
     <Main>
       <p className="-mt-3 text-sm text-muted">
         {t.program.version(program.version ?? 1, program.generated_at ? new Date(program.generated_at).toLocaleDateString("da-DK") : "")}
       </p>
+
+      {isNew && (
+        <Card className="border-accent/60">
+          <ProgressionExplainer />
+        </Card>
+      )}
+
+      {advice && <RestNotice advice={advice} alternative={restDay?.name} />}
 
       {missing.length > 0 && (
         <p role="status" className="rounded-2xl border border-border bg-surface p-4 text-sm">
@@ -127,6 +150,7 @@ export default async function ProgramPage(props: PageProps<"/program">) {
                       <span className="block truncate text-base font-semibold">{pe.exercises?.name}</span>
                       <span className="block text-sm text-muted">
                         {t.program.setsReps(pe.sets ?? 0, pe.rep_min ?? 0, pe.rep_max ?? 0)}
+                        {pe.exercises?.measure === "seconds" && ` ${t.workout.seconds}`}
                         {p?.current_weight_kg != null && ` · ${fmtKg(p.current_weight_kg)} kg × ${p.current_reps}`}
                       </span>
                     </span>
@@ -146,12 +170,39 @@ export default async function ProgramPage(props: PageProps<"/program">) {
         );
       })}
 
+      {!isNew && (
+        <Card>
+          <details>
+            <summary className="cursor-pointer text-lg font-bold">{t.program.progressionTitle}</summary>
+            <div className="mt-3">
+              <ProgressionExplainer hideTitle />
+            </div>
+          </details>
+        </Card>
+      )}
+
       <Card className="space-y-3">
         <h2 className="text-lg font-bold">{t.program.regenerate}</h2>
         <p className="text-sm text-muted">{t.program.regenerateHint}</p>
         <GenerateForm sessions={program.sessions_per_week ?? profile.sessions_per_week ?? 3} label={t.program.regenerate} secondary />
       </Card>
     </Main>
+  );
+}
+
+/** Kort forklaring af dobbelt progression og hvile – vises lige efter et nyt program */
+function ProgressionExplainer({ hideTitle = false }: { hideTitle?: boolean }) {
+  return (
+    <div className="space-y-3">
+      {!hideTitle && <h2 className="text-xl font-bold">{t.program.progressionTitle}</h2>}
+      <p className="text-base">{t.program.progressionIntro}</p>
+      <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+        {t.program.progressionSteps.map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ol>
+      <p className="text-sm text-muted">{t.program.progressionRest}</p>
+    </div>
   );
 }
 

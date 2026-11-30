@@ -13,6 +13,9 @@
  * - Højst én bicepsøvelse om ugen (træningen af ryggen rammer også biceps): kun i fuld krop A og overkrop A
  *
  * Volumen og rep-intervaller kommer fra katalogets standardværdier (nybegynder: 2–3 sæt × 8–15).
+ * Restitution: ugentlige og daglige sæt pr. muskelgruppe holdes under et loft (RECOVERY_LIMITS),
+ * så ingen muskelgruppe rammes for hårdt eller for tit. Overskud skæres først som færre sæt
+ * (aldrig under 2), dernæst ved at fjerne en isolationsøvelse.
  * Referencer: docs/evidens.md
  *
  * Modulet er rent (ingen database), så det kan testes med forskellige udstyrslister.
@@ -41,6 +44,8 @@ export type CatalogExercise = {
   default_rep_max: number;
   /** false = for avanceret til helt nye medlemmer (vælges ikke til nybegyndere). Mangler = egnet. */
   beginner_friendly?: boolean;
+  /** "seconds" = tidsbaseret (fx planke): rep-felterne er sekunder. Mangler = gentagelser. */
+  measure?: "reps" | "seconds";
 };
 
 export type GymEquipmentItem = {
@@ -151,6 +156,118 @@ const STATUS_RANK: Record<string, number> = { verified: 0, pending: 1, disputed:
 
 const COMPOUND = new Set(["squat", "lunge", "push_horizontal", "push_vertical", "pull_horizontal", "hinge"]);
 
+/**
+ * Restitutionsgrupper (finere end MuscleGroup: biceps og triceps tælles hver for sig).
+ * Kun primære muskler tæller som sæt for gruppen.
+ */
+export const RECOVERY_GROUPS: Record<string, string[]> = {
+  chest: ["chest"],
+  back: ["lats", "upper_back"],
+  lower_back: ["lower_back"],
+  shoulders: ["front_delts", "side_delts", "rear_delts"],
+  biceps: ["biceps"],
+  triceps: ["triceps"],
+  quads: ["quads"],
+  hamstrings: ["hamstrings"],
+  glutes: ["glutes"],
+  calves: ["calves"],
+  core: ["abs", "obliques"],
+};
+
+/**
+ * Loft for hårde sæt pr. muskelgruppe. Evidens (docs/evidens.md): nybegyndere får markante
+ * fremskridt med ~4–10 sæt om ugen; let øvede tåler typisk 10–20. Loftet ligger lidt over, fordi
+ * fx ryggen dækker to muskler (lats + øvre ryg).
+ */
+export const RECOVERY_LIMITS: Record<Experience, { week: number; session: number }> = {
+  beginner: { week: 12, session: 6 },
+  returning: { week: 12, session: 6 },
+  intermediate: { week: 18, session: 9 },
+};
+
+const MIN_SETS = 2;
+const MIN_EXERCISES_PER_DAY = 6;
+
+export function groupsOf(primaryMuscles: string[]): string[] {
+  return Object.entries(RECOVERY_GROUPS)
+    .filter(([, muscles]) => muscles.some((m) => primaryMuscles.includes(m)))
+    .map(([g]) => g);
+}
+
+/** Sæt pr. restitutionsgruppe for hele ugen og for det hårdeste pas */
+export function setsPerGroup(days: PlannedDay[], musclesOf: (exerciseId: string) => string[]) {
+  const week: Record<string, number> = {};
+  const session: Record<string, number> = {};
+  for (const d of days) {
+    const day: Record<string, number> = {};
+    for (const e of d.exercises) for (const g of groupsOf(musclesOf(e.exercise_id))) day[g] = (day[g] ?? 0) + e.sets;
+    for (const [g, n] of Object.entries(day)) {
+      week[g] = (week[g] ?? 0) + n;
+      session[g] = Math.max(session[g] ?? 0, n);
+    }
+  }
+  return { week, session };
+}
+
+/**
+ * Skær volumen ned, til alle grupper er under loftet. Rækkefølge:
+ * 1) ét sæt færre på den øvelse med flest sæt (isolation før flerled, senere dage før tidlige)
+ * 2) fjern en isolationsøvelse fra det pas, hvor gruppen har flest sæt (passet beholder mindst 6 øvelser)
+ */
+function enforceRecovery(days: PlannedDay[], musclesOf: (id: string) => string[], patternOf: (id: string) => string, experience: Experience) {
+  const limit = RECOVERY_LIMITS[experience];
+  const isCompound = (id: string) => COMPOUND_PATTERNS.has(patternOf(id));
+  for (let guard = 0; guard < 200; guard++) {
+    // Find første gruppe over loftet (ugentligt eller i ét pas)
+    let target: { group: string; dayIndex: number | null } | null = null;
+    const { week } = setsPerGroup(days, musclesOf);
+    const weekOver = Object.keys(week).find((g) => week[g] > limit.week);
+    if (weekOver) target = { group: weekOver, dayIndex: null };
+    else {
+      for (let i = 0; i < days.length && !target; i++) {
+        const { session } = setsPerGroup([days[i]], musclesOf);
+        const g = Object.keys(session).find((k) => session[k] > limit.session);
+        if (g) target = { group: g, dayIndex: i };
+      }
+    }
+    if (!target) return;
+
+    const hits = days.flatMap((d, di) =>
+      target.dayIndex != null && di !== target.dayIndex
+        ? []
+        : d.exercises
+            .map((e, ei) => ({ e, ei, di }))
+            .filter(({ e }) => groupsOf(musclesOf(e.exercise_id)).includes(target.group)),
+    );
+
+    // 1) Færre sæt
+    const reducible = hits
+      .filter(({ e }) => e.sets > MIN_SETS)
+      .sort(
+        (a, b) =>
+          b.e.sets - a.e.sets ||
+          Number(isCompound(a.e.exercise_id)) - Number(isCompound(b.e.exercise_id)) ||
+          b.di - a.di,
+      );
+    if (reducible.length) {
+      reducible[0].e.sets -= 1;
+      continue;
+    }
+
+    // 2) Fjern en isolationsøvelse (flerled bevares)
+    const perDay = new Map<number, number>();
+    for (const h of hits) perDay.set(h.di, (perDay.get(h.di) ?? 0) + h.e.sets);
+    const removable = hits
+      .filter(({ e, di }) => !isCompound(e.exercise_id) && days[di].exercises.length > MIN_EXERCISES_PER_DAY)
+      .sort((a, b) => (perDay.get(b.di) ?? 0) - (perDay.get(a.di) ?? 0) || b.di - a.di || b.ei - a.ei);
+    if (!removable.length) return; // intet mere at skære uden at ødelægge programmet
+    const r = removable[0];
+    days[r.di].exercises.splice(r.ei, 1);
+  }
+}
+
+const COMPOUND_PATTERNS = new Set(["squat", "lunge", "push_horizontal", "push_vertical", "pull_vertical", "pull_horizontal", "hinge", "dip"]);
+
 export function generateProgram(input: GeneratorInput): GeneratedProgram {
   const rankOf = (e: CatalogExercise, slot: Slot) => {
     // Mave/core: helst på gulvet med måtte
@@ -256,6 +373,14 @@ export function generateProgram(input: GeneratorInput): GeneratedProgram {
     );
   }
   days = days.filter((d) => d.exercises.length > 0);
+
+  // Restitution: ingen muskelgruppe må rammes for hårdt eller for tit
+  enforceRecovery(
+    days,
+    (id) => byId.get(id)?.primary_muscles ?? [],
+    (id) => byId.get(id)?.movement_pattern ?? "",
+    input.experience,
+  );
 
   // Dækning af muskelgrupper over hele ugen
   const trained = new Set<string>();

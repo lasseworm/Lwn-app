@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import catalogJson from "./__fixtures__/catalog.json";
-import { generateProgram, type CatalogExercise, type GymEquipmentItem } from "./generator";
+import { generateProgram, RECOVERY_LIMITS, setsPerGroup, type CatalogExercise, type GymEquipmentItem } from "./generator";
 
 // Det rigtige startkatalog (eksporteret fra databasen); id = slug for læsbarhed
 const catalog = catalogJson as CatalogExercise[];
@@ -241,6 +241,34 @@ describe("generateProgram – nybegyndere (fra test)", () => {
       const p = generateProgram({ sessionsPerWeek: n, experience: "beginner", catalog, equipment: MACHINE_GYM });
       const biceps = allExercises(p).filter((e) => byId.get(e.exercise_id)!.movement_pattern === "elbow_flexion");
       expect(biceps.length, `${n} pas`).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe("generateProgram – restitution", () => {
+  const FULL_GYM = gym(...new Set(catalog.map((e) => e.machine_type_slug)));
+  const musclesOf = (id: string) => byId.get(id)?.primary_muscles ?? [];
+
+  it("ingen muskelgruppe over loftet for ugentlige sæt eller sæt i ét pas", () => {
+    for (const equipment of [MACHINE_GYM, FULL_GYM])
+      for (const experience of ["beginner", "returning", "intermediate"] as const)
+        for (const n of [2, 3, 4] as const)
+          for (const moreFreeWeights of [false, true]) {
+            const p = generateProgram({ sessionsPerWeek: n, experience, catalog, equipment, moreFreeWeights });
+            const { week, session } = setsPerGroup(p.days, musclesOf);
+            const limit = RECOVERY_LIMITS[experience];
+            const label = `${experience} ${n} pas${moreFreeWeights ? " frie vægte" : ""}`;
+            for (const [g, sets] of Object.entries(week)) expect(sets, `${label}: ${g} pr. uge`).toBeLessThanOrEqual(limit.week);
+            for (const [g, sets] of Object.entries(session)) expect(sets, `${label}: ${g} pr. pas`).toBeLessThanOrEqual(limit.session);
+          }
+  });
+
+  it("skærer først i sæt – aldrig under 2 sæt, og store flerledsøvelser bevares", () => {
+    const p = generateProgram({ sessionsPerWeek: 3, experience: "beginner", catalog, equipment: MACHINE_GYM });
+    for (const e of allExercises(p)) expect(e.sets).toBeGreaterThanOrEqual(2);
+    for (const d of p.days) {
+      const slots = d.exercises.map((e) => e.slot);
+      for (const s of ["squat", "push_h", "pull_v", "pull_h"]) expect(slots, d.name).toContain(s);
     }
   });
 });

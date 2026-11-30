@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { loadTypeFor, type CatalogExercise, type GymEquipmentItem, type Preference } from "./generator";
+import type { LastSession } from "./recovery";
 
 type Db = SupabaseClient<Database>;
 
@@ -10,7 +11,7 @@ export async function loadCatalog(supabase: Db): Promise<CatalogExercise[]> {
   const { data, error } = await supabase
     .from("exercises")
     .select(
-      "id, slug, name, movement_pattern, primary_muscles, is_free_weight, default_sets, default_rep_min, default_rep_max, beginner_friendly, machine_types(slug, category)",
+      "id, slug, name, movement_pattern, primary_muscles, is_free_weight, default_sets, default_rep_min, default_rep_max, beginner_friendly, measure, machine_types(slug, category)",
     );
   if (error) throw new Error(error.message);
   return (data ?? [])
@@ -28,6 +29,7 @@ export async function loadCatalog(supabase: Db): Promise<CatalogExercise[]> {
       default_rep_min: e.default_rep_min ?? 8,
       default_rep_max: e.default_rep_max ?? 12,
       beginner_friendly: e.beginner_friendly,
+      measure: e.measure === "seconds" ? "seconds" : "reps",
     }));
 }
 
@@ -89,7 +91,7 @@ export async function loadActiveProgram(supabase: Db, userId: string) {
   const { data: days } = await supabase
     .from("program_days")
     .select(
-      "id, day_index, name, program_exercises(id, position, sets, rep_min, rep_max, exercise_id, equipment_id, exercises(id, name, machine_types(slug, name)))",
+      "id, day_index, name, program_exercises(id, position, sets, rep_min, rep_max, exercise_id, equipment_id, exercises(id, name, measure, primary_muscles, machine_types(slug, name)))",
     )
     .eq("program_id", program.id)
     .order("day_index");
@@ -122,6 +124,30 @@ export async function nextProgramDay<T extends { id: string }>(supabase: Db, use
   const i = days.findIndex((d) => d.id === last.program_day_id);
   return days[(i + 1) % days.length];
 }
+
+/** Seneste afsluttede pas og de muskler, de udførte sæt ramte (til hvile-rådet) */
+export async function lastFinishedSession(supabase: Db, userId: string): Promise<LastSession | null> {
+  const { data: last } = await supabase
+    .from("workouts")
+    .select("id, finished_at")
+    .eq("user_id", userId)
+    .not("finished_at", "is", null)
+    .order("finished_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!last?.finished_at) return null;
+  const { data: sets } = await supabase
+    .from("workout_sets")
+    .select("exercises(primary_muscles)")
+    .eq("workout_id", last.id)
+    .eq("completed", true)
+    .eq("is_warmup", false);
+  return { finishedAt: last.finished_at, primaryMuscles: (sets ?? []).map((s) => s.exercises?.primary_muscles ?? []) };
+}
+
+/** Primære muskler pr. øvelse i en programdag */
+export const dayMuscles = (day: { program_exercises: { exercises: { primary_muscles: string[] | null } | null }[] }) =>
+  day.program_exercises.map((pe) => pe.exercises?.primary_muscles ?? []);
 
 export async function openWorkout(supabase: Db, userId: string) {
   const { data } = await supabase

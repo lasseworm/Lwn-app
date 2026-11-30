@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Button, ButtonLink, Card, Logo } from "@/components/ui";
-import { loadActiveProgram, nextProgramDay, openWorkout } from "@/lib/training/data";
+import { dayMuscles, lastFinishedSession, loadActiveProgram, nextProgramDay, openWorkout } from "@/lib/training/data";
+import { restAdvice, restFriendlyDay } from "@/lib/training/recovery";
+import { RestNotice } from "@/components/rest-notice";
 import { createProgram, startWorkout } from "../program/actions";
 import { snoozeReview } from "../profil/actions";
 import { shouldOfferProgramReview } from "@/lib/training/stats";
@@ -41,6 +43,12 @@ export default async function HomePage() {
 
   const [program, open] = await Promise.all([loadActiveProgram(supabase, user.id), openWorkout(supabase, user.id)]);
   const next = program ? await nextProgramDay(supabase, user.id, program.days) : null;
+  const last = next && !open ? await lastFinishedSession(supabase, user.id) : null;
+  const advice = next ? restAdvice(last, dayMuscles(next)) : null;
+  const restDay =
+    advice && next && program
+      ? restFriendlyDay(last, program.days.map((d) => ({ ...d, muscles: dayMuscles(d) })), next.id)
+      : null;
   const onboarded = !!profile?.experience_level;
 
   // 12-ugers-spørgsmålet (byggeplan 3.5)
@@ -113,6 +121,11 @@ export default async function HomePage() {
             <p className="text-base text-muted">
               {t.program.exercisesCount(next.program_exercises.length)}
             </p>
+            {advice && (
+              <div className="mt-4">
+                <RestNotice advice={advice} alternative={restDay?.name} />
+              </div>
+            )}
             <form action={startWorkout} className="mt-5">
               <input type="hidden" name="dayId" value={next.id} />
               <Button type="submit">{t.workout.startNow}</Button>

@@ -43,15 +43,25 @@ export async function startCheckout() {
   // Prøveperiode kun første gang (status "inactive" = aldrig haft abonnement)
   const firstTime = !sub || sub.status === "inactive";
 
+  const trial = firstTime && PRO_TRIAL_DAYS > 0;
+
   const session = await stripeRequest<{ url: string }>("POST", "/checkout/sessions", {
     mode: "subscription",
+    // Prøveperiode uden betalingskort: kortet bedes der kun om, når der skal betales nu
+    ...(trial ? { payment_method_collection: "if_required" } : {}),
     customer: customerId,
     client_reference_id: user.id,
     line_items: [{ price: priceId, quantity: 1 }],
     metadata: { user_id: user.id },
     subscription_data: {
       metadata: { user_id: user.id },
-      ...(firstTime && PRO_TRIAL_DAYS > 0 ? { trial_period_days: PRO_TRIAL_DAYS } : {}),
+      ...(trial
+        ? {
+            trial_period_days: PRO_TRIAL_DAYS,
+            // Intet kort ved prøveperiodens udløb → abonnementet stopper af sig selv (ingen regning)
+            trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
+          }
+        : {}),
     },
     allow_promotion_codes: true,
     locale: "da",

@@ -3,6 +3,8 @@ import {
   evaluate,
   prescribe,
   PROGRESSION_CONFIG,
+  repStepFor,
+  SECONDS_STEP,
   stepWeight,
   warmupSets,
   type PerformedSet,
@@ -251,5 +253,28 @@ describe("hjælpere", () => {
     expect(stepWeight(49, 1, stack)).toBe(49);
     expect(stepWeight(null, 1, stack)).toBe(7);
     expect(stepWeight(20, 1, stack)).toBe(21); // ugyldig vægt → næste gyldige
+  });
+});
+
+describe("tidsbaserede sæt (sekunder)", () => {
+  const timed = { sets: 2, repMin: 20, repMax: 40, repStep: SECONDS_STEP };
+
+  it("alle sæt holdt: +5 sekunder næste gang", () => {
+    const s = state({ current_reps: 20 });
+    const p = prescribe(s, timed, "bodyweight", null, NOW);
+    const next = evaluate(s, p, timed, "bodyweight", null, sets(2, null, 20));
+    expect(next?.current_reps).toBe(25);
+  });
+
+  it("aldrig over toppen af intervallet", () => {
+    const s = state({ current_reps: 38 });
+    const p = prescribe(s, timed, "bodyweight", null, NOW);
+    expect(evaluate(s, p, timed, "bodyweight", null, sets(2, null, 38))?.current_reps).toBe(40);
+  });
+
+  it("gentagelser bruger stadig +1", () => {
+    expect(repStepFor("reps")).toBe(1);
+    expect(repStepFor(undefined)).toBe(1);
+    expect(repStepFor("seconds")).toBe(SECONDS_STEP);
   });
 });

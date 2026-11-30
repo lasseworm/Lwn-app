@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus, Square, Timer } from "lucide-react";
 import { Button, Card } from "@/components/ui";
 import type { WeightSettings } from "@/lib/equipment/weights";
 import {
   prescribe,
+  repStepFor,
   stepWeight,
   warmupSets,
   type LoadType,
@@ -32,6 +33,8 @@ export type AltOption = {
   isFreeWeight: boolean;
   repMin: number;
   repMax: number;
+  /** "seconds" = tidsbaseret sæt (fx planke) – reps-felterne er sekunder */
+  measure: "reps" | "seconds";
   equipmentId: string;
   settings: WeightSettings;
   load: LoadType;
@@ -84,7 +87,9 @@ function buildRows(p: Prescription, plan: PlanTarget, weight: number | null, war
 
 function initItem(item: SessionItem, option: AltOption, logged: LoggedSet[], warmupEnabled: boolean, now: Date): ItemState {
   const plan =
-    option.exerciseId === item.option.exerciseId ? item.plan : { sets: item.plan.sets, repMin: option.repMin, repMax: option.repMax };
+    option.exerciseId === item.option.exerciseId
+      ? item.plan
+      : { sets: item.plan.sets, repMin: option.repMin, repMax: option.repMax, repStep: repStepFor(option.measure) };
   const p = prescribe(option.state, plan, option.load, option.settings, now);
   const mine = logged.filter((s) => s.exerciseId === option.exerciseId && s.equipmentId === option.equipmentId);
   const pain = mine.some((s) => s.pain);
@@ -316,7 +321,7 @@ export function WorkoutSession({
   function swapTo(o: AltOption) {
     update((s) => {
       // Alternativet får sit eget rep-interval, men beholder antal sæt fra programmet
-      const plan = { sets: s.plan.sets, repMin: o.repMin, repMax: o.repMax };
+      const plan = { sets: s.plan.sets, repMin: o.repMin, repMax: o.repMax, repStep: repStepFor(o.measure) };
       return initItem({ key: s.key, originalExerciseId: s.originalExerciseId, plan, option: o, initiallySkipped: false }, o, [], warmupEnabled, now);
     });
   }
@@ -365,6 +370,8 @@ export function WorkoutSession({
   const hold = holds.has(cur.key);
   const p = cur.prescription;
   const showWeight = opt.load !== "bodyweight";
+  const timed = opt.measure === "seconds";
+  const repStep = repStepFor(opt.measure);
   const weightsList = validWeights(
     opt.settings.weight_step_kg ? opt.settings : { ...opt.settings, weight_step_kg: 2.5, min_weight_kg: opt.settings.min_weight_kg ?? 2.5 },
   );
@@ -433,6 +440,7 @@ export function WorkoutSession({
               <p className="text-sm font-semibold uppercase tracking-widest text-muted">{t.workout.target}</p>
               <p className="mt-1 text-2xl font-black tracking-tight">
                 {cur.plan.sets} × {p.reps}
+                {timed && ` ${t.workout.seconds}`}
                 {showWeight && cur.targetWeight != null && ` · ${fmtKg(cur.targetWeight)} kg`}
                 {!showWeight && ` · ${t.workout.bodyweight}`}
               </p>
@@ -480,11 +488,12 @@ export function WorkoutSession({
                           />
                         )}
                         <Stepper
-                          label={t.workout.reps}
+                          label={timed ? t.workout.seconds : t.workout.reps}
                           value={String(r.reps)}
-                          onMinus={() => changeRow(ri, { reps: Math.max(0, r.reps - 1) })}
-                          onPlus={() => changeRow(ri, { reps: Math.min(100, r.reps + 1) })}
+                          onMinus={() => changeRow(ri, { reps: Math.max(0, r.reps - repStep) })}
+                          onPlus={() => changeRow(ri, { reps: Math.min(timed ? 300 : 100, r.reps + repStep) })}
                         />
+                        {timed && !r.done && <HoldTimer key={`${cur.key}-${ri}-${r.reps}`} seconds={r.reps} />}
                         <button
                           type="button"
                           onClick={() => void toggleRow(ri)}
@@ -582,6 +591,84 @@ export function WorkoutSession({
         />
       )}
     </main>
+  );
+}
+
+/**
+ * Nedtælling til tidsbaserede sæt (fx planke). Bipper og vibrerer, når tiden er gået,
+ * så man ikke skal kigge på telefonen undervejs. Sættet markeres stadig selv som udført.
+ */
+function HoldTimer({ seconds }: { seconds: number }) {
+  const [left, setLeft] = useState<number | null>(null);
+  const audio = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    if (left == null || left <= 0) return;
+    const id = setTimeout(() => setLeft((l) => (l == null ? null : l - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [left]);
+
+  useEffect(() => {
+    if (left !== 0) return;
+    try {
+      navigator.vibrate?.([300, 150, 300]);
+      const ctx = audio.current;
+      if (ctx) {
+        for (const at of [0, 0.35]) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.frequency.value = 880;
+          gain.gain.setValueAtTime(0.25, ctx.currentTime + at);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.3);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(ctx.currentTime + at);
+          osc.stop(ctx.currentTime + at + 0.3);
+        }
+      }
+    } catch {
+      // Lyd/vibration er en bonus – nedtællingen virker uden
+    }
+  }, [left]);
+
+  useEffect(() => () => void audio.current?.close().catch(() => {}), []);
+
+  function toggle() {
+    if (left != null && left > 0) return setLeft(null);
+    try {
+      // Lyd skal låses op ved et tryk (især på iPhone)
+      audio.current ??= new AudioContext();
+      void audio.current.resume();
+    } catch {
+      audio.current = null;
+    }
+    setLeft(seconds);
+  }
+
+  const running = left != null && left > 0;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={seconds <= 0}
+        aria-label={running ? t.workout.holdStop : t.workout.holdStart}
+        className={`flex h-12 min-w-12 shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-base font-bold tabular-nums ${
+          running ? "bg-accent text-accent-foreground" : left === 0 ? "border border-accent text-accent-text" : "border border-border"
+        } disabled:opacity-50`}
+      >
+        {running ? (
+          <>
+            <Square aria-hidden size={14} fill="currentColor" />
+            {left}
+          </>
+        ) : (
+          <Timer aria-hidden size={22} />
+        )}
+      </button>
+      <span role="status" aria-live="polite" className="sr-only">
+        {running && left % 10 === 0 ? t.workout.holdRemaining(left) : left === 0 ? t.workout.holdDone : ""}
+      </span>
+    </>
   );
 }
 

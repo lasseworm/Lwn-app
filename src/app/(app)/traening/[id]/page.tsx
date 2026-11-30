@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/gyms";
 import { PHOTO_BUCKET } from "@/lib/ai/photo";
 import { loadCatalog, loadGymEquipment, loadPreferences } from "@/lib/training/data";
 import { loadTypeFor } from "@/lib/training/generator";
-import type { ProgressState } from "@/lib/training/progression";
+import { repStepFor, type ProgressState } from "@/lib/training/progression";
 import { t } from "@/i18n";
 import { WorkoutSession, type SessionItem, type AltOption, type LoggedSet } from "./workout-session";
 
@@ -79,6 +79,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
       beginnerFriendly: ex.beginner_friendly !== false,
       repMin: ex.default_rep_min,
       repMax: ex.default_rep_max,
+      measure: ex.measure ?? "reps",
       equipmentId: eq.id,
       settings: {
         weight_step_kg: eq.weight_step_kg,
@@ -109,6 +110,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
         sets: pe.sets ?? 3,
         repMin: option.exerciseId === pe.exercise_id ? (pe.rep_min ?? option.repMin) : option.repMin,
         repMax: option.exerciseId === pe.exercise_id ? (pe.rep_max ?? option.repMax) : option.repMax,
+        repStep: repStepFor(option.measure),
       },
       option,
       initiallySkipped: skipped,
