@@ -55,15 +55,15 @@ export default function WelcomePage() {
           </header>
 
           <div className="max-w-xl pt-14 md:pt-24">
-            <p className="text-sm font-semibold uppercase tracking-widest text-[#b8b8b8]">{t.app.tagline}</p>
-            <h1 className="mt-3 text-6xl font-extrabold leading-[0.95] tracking-tight md:text-8xl">
+            <h1 className="text-6xl font-extrabold leading-[0.95] tracking-tight md:text-8xl">
               Learn.
               <br />
               Workout.
               <br />
               Never Quit<span className="text-[#ff8a00]">.</span>
             </h1>
-            <p className="mt-6 text-lg leading-relaxed text-[#b8b8b8] md:text-xl">{t.welcome.lead}</p>
+            <p className="mt-5 text-sm font-semibold uppercase tracking-widest text-[#ff8a00]">{t.app.tagline}</p>
+            <p className="mt-4 text-lg leading-relaxed text-[#b8b8b8] md:text-xl">{t.welcome.lead}</p>
 
             <div className="mt-10 grid gap-3 sm:max-w-md">
               <Link
