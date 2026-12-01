@@ -142,15 +142,18 @@ export default async function HomePage() {
 
       {/* Hero: foto med mørk toning, så teksten altid kan læses (ens i lys og mørk tilstand) */}
       <section className="relative isolate overflow-hidden rounded-3xl bg-[#111214] px-5 pb-4 pt-36 text-white">
-        <Image
-          src="/images/home-hero.jpg"
-          alt=""
-          fill
-          sizes="(max-width: 448px) 100vw, 448px"
-          loading="eager"
-          fetchPriority="high"
-          className="-z-20 object-cover object-[50%_15%]"
-        />
+        {/* Billedet fylder lige så meget som før kortet blev lavere: det går 84px ud over kortet (40 top, 44 bund) og beskæres af overflow-hidden */}
+        <div aria-hidden className="absolute inset-x-0 -bottom-11 -top-10 -z-20">
+          <Image
+            src="/images/home-hero.jpg"
+            alt=""
+            fill
+            sizes="(max-width: 448px) 100vw, 448px"
+            loading="eager"
+            fetchPriority="high"
+            className="object-cover object-[50%_15%]"
+          />
+        </div>
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#111214] via-[#111214]/75 to-[#111214]/10" />
 
         <h1 className="text-4xl font-extrabold leading-tight">
