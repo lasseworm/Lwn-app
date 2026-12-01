@@ -141,7 +141,7 @@ export default async function HomePage() {
       </header>
 
       {/* Hero: foto med mørk toning, så teksten altid kan læses (ens i lys og mørk tilstand) */}
-      <section className="relative isolate overflow-hidden rounded-3xl bg-[#111214] px-5 pb-5 pt-56 text-white">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-[#111214] px-5 pb-4 pt-36 text-white">
         <Image
           src="/images/home-hero.jpg"
           alt=""
@@ -158,7 +158,7 @@ export default async function HomePage() {
         </h1>
         <p className="mt-1 text-lg text-[#e6e6e6]">{returning ? t.home.heroSub : t.home.heroSubNew}</p>
 
-        <div className="mt-6">
+        <div className="mt-5">
           {open ? (
             <ButtonLink href={`/traening/${open.id}`} className="shadow-lg shadow-[#ff8a00]/20">
               {t.workout.resume}
