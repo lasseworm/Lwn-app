@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "./ui";
 import { t } from "@/i18n";
@@ -28,6 +29,9 @@ export function FeedbackButton() {
       >
         {t.feedback.open}
       </button>
+      <Link href="/evidens" className="mx-auto block w-fit py-2 text-center text-xs text-muted underline underline-offset-2">
+        {t.evidence.link}
+      </Link>
       {open && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center" onClick={() => setOpen(false)}>
           <div

@@ -7,6 +7,10 @@ export const da = {
     description:
       "Træningsprogram bygget på de maskiner, der faktisk står i dit center – med automatisk progression.",
   },
+  evidence: {
+    link: "Hvad bygger programmerne på?",
+    short: "Anbefalinger og forskning",
+  },
   welcome: {
     lead: "Fotografér maskinerne i dit center. Få et program, der passer til netop dem. Lær hvordan – ikke kun hvad.",
     // De tre kort under forsidens hero. "benefit" er de oprindelige fordele, flettet ind i kortene.

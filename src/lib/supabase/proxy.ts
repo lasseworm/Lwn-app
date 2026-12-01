@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "./env";
 
 /** Stier der kan ses uden login. Alt andet kræver login. */
-const PUBLIC_PATHS = ["/", "/login", "/privatliv", "/api/stripe/webhook"];
+const PUBLIC_PATHS = ["/", "/login", "/privatliv", "/evidens", "/api/stripe/webhook"];
 const PUBLIC_PREFIXES = ["/auth/"];
 
 function isPublic(pathname: string) {
