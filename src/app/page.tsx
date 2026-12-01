@@ -110,6 +110,10 @@ export default function WelcomePage() {
             {t.app.fullName} ·{" "}
             <Link href="/privatliv" className="underline underline-offset-2">
               {t.welcome.privacy}
+            </Link>{" "}
+            ·{" "}
+            <Link href="/evidens" className="underline underline-offset-2">
+              {t.evidence.short}
             </Link>
           </p>
         </div>

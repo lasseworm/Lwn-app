@@ -2,6 +2,8 @@
 
 Dette dokument samler de retningslinjer og den forskning, som programgeneratoren (`src/lib/training/generator.ts`) og progressionen (`src/lib/training/progression.ts`) bygger på. Byggeplanen og produktbriefen kræver, at referencerne bevares.
 
+Indholdet vises for brugerne på den offentlige side `/evidens` (`src/app/evidens/page.tsx`). Ret begge steder, hvis noget ændres.
+
 > **Status:** Udkast. Gennemgå referencerne og tallene, før appen markedsføres som evidensbaseret. Tallene i appen er konservative nybegynderværdier og ikke individuel rådgivning.
 
 ## Valg i appen og begrundelse
