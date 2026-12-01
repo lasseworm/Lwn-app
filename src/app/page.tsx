@@ -30,7 +30,7 @@ export default function WelcomePage() {
               sizes="100vw"
               loading="eager"
               fetchPriority="high"
-              className="-z-20 object-cover object-center"
+              className="-z-20 object-cover object-[60%_20%] md:object-[50%_25%]"
             />
             {/* Mørk toning, så teksten altid kan læses oven på billedet */}
             <div
