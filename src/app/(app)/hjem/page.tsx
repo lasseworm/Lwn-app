@@ -140,16 +140,18 @@ export default async function HomePage() {
         </Link>
       </header>
 
-      {/* Hero: mørk i både lys og mørk tilstand, med diskret orange stribe som på forsiden */}
-      <section className="relative isolate overflow-hidden rounded-3xl bg-[#111214] px-5 pb-5 pt-24 text-white">
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-10 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_25%,black_70%,transparent)]"
-        >
-          <div className="absolute -right-16 -top-1/4 h-[160%] w-32 rotate-[28deg] bg-[#ff8a00]/[0.14]" />
-          <div className="absolute right-6 -top-1/4 h-[160%] w-1.5 rotate-[28deg] bg-[#ff8a00]/60" />
-        </div>
-        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#111214] via-[#111214]/40 to-transparent" />
+      {/* Hero: foto med mørk toning, så teksten altid kan læses (ens i lys og mørk tilstand) */}
+      <section className="relative isolate overflow-hidden rounded-3xl bg-[#111214] px-5 pb-5 pt-56 text-white">
+        <Image
+          src="/images/home-hero.jpg"
+          alt=""
+          fill
+          sizes="(max-width: 448px) 100vw, 448px"
+          loading="eager"
+          fetchPriority="high"
+          className="-z-20 object-cover object-[50%_15%]"
+        />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#111214] via-[#111214]/75 to-[#111214]/10" />
 
         <h1 className="text-4xl font-extrabold leading-tight">
           {returning ? t.home.welcomeBack(profile?.display_name) : t.home.welcomeNew(profile?.display_name)}
