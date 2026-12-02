@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import catalog from "@/lib/training/__fixtures__/catalog.json";
 import { illustrations } from ".";
 import { solve } from "./geometry";
+import { illustrationPhotos } from "./photos";
+import fs from "node:fs";
+import path from "node:path";
 
 describe("stregtegninger", () => {
   it("alle øvelser i kataloget har en tegning", () => {
@@ -22,6 +25,13 @@ describe("stregtegninger", () => {
           expect(y, slug).toBeLessThan(110);
         }
       }
+    }
+  });
+
+  it("alle foto-illustrationer findes i public/ og hører til en øvelse", () => {
+    for (const [slug, p] of Object.entries(illustrationPhotos)) {
+      expect(fs.existsSync(path.join(process.cwd(), "public", p.src)), p.src).toBe(true);
+      expect(illustrations[slug], slug).toBeDefined();
     }
   });
 });

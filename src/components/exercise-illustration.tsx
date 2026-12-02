@@ -1,9 +1,28 @@
 import { anchor, FLOOR_Y, solve, type Joints, type PoseSpec, type Prop, type Pt } from "@/content/illustrations/geometry";
+import Image from "next/image";
 import { illustrations } from "@/content/illustrations";
+import { illustrationPhotos } from "@/content/illustrations/photos";
 import { t } from "@/i18n";
 
-/** MIDLERTIDIG stregtegning af en øvelse i to trin (start → slut). Kun til test. */
+/** Illustration af en øvelse i to trin (start → slut): foto, hvis det findes, ellers en MIDLERTIDIG stregtegning. */
 export function ExerciseIllustration({ slug, className = "" }: { slug: string | null | undefined; className?: string }) {
+  const photo = slug ? illustrationPhotos[slug] : undefined;
+  if (photo) {
+    // Fotoet har start og slut side om side – det skal have hele bredden for at kunne ses
+    const wide = className.replace(/(^|\s)max-w-\S+/g, " ");
+    return (
+      <figure className={`overflow-hidden rounded-2xl bg-background ${wide}`}>
+        <Image
+          src={photo.src}
+          width={photo.width}
+          height={photo.height}
+          sizes="(max-width: 448px) 100vw, 448px"
+          alt={t.illustration.caption}
+          className="h-auto w-full"
+        />
+      </figure>
+    );
+  }
   const ill = slug ? illustrations[slug] : undefined;
   if (!ill) return null;
   return (
