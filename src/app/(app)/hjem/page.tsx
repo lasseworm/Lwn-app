@@ -17,6 +17,9 @@ import { t } from "@/i18n";
 
 export const metadata: Metadata = { title: t.nav.home };
 
+/** Kun fornavnet i velkomsten ("Lasse Worm Frost-Nielsen" → "Lasse") */
+const firstName = (name?: string | null) => name?.trim().split(/\s+/)[0] || null;
+
 export default async function HomePage() {
   const supabase = await createClient();
   const {
@@ -157,7 +160,7 @@ export default async function HomePage() {
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#111214] via-[#111214]/75 to-[#111214]/10" />
 
         <h1 className="text-4xl font-extrabold leading-tight">
-          {returning ? t.home.welcomeBack(profile?.display_name) : t.home.welcomeNew(profile?.display_name)}
+          {returning ? t.home.welcomeBack(firstName(profile?.display_name)) : t.home.welcomeNew(firstName(profile?.display_name))}
         </h1>
         <p className="mt-1 text-lg text-[#e6e6e6]">{returning ? t.home.heroSub : t.home.heroSubNew}</p>
 
