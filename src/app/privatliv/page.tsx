@@ -4,7 +4,7 @@ import Link from "next/link";
 const KONTAKT_EMAIL = "lassewn@gmail.com";
 const SUPABASE_REGION = "EU (Irland, eu-west-1)";
 
-const SIDST_OPDATERET = "25. november 2026";
+const SIDST_OPDATERET = "3. december 2026";
 
 export const metadata: Metadata = {
   title: "Privatlivspolitik | LWN",
@@ -182,6 +182,14 @@ export default function PrivatlivPage() {
         <li>
           <strong>Anthropic</strong> analyserer fotos af udstyr, hvis
           AI-genkendelse er slået til (se ovenfor).
+        </li>
+        <li>
+          <strong>Sentry</strong> modtager tekniske fejlrapporter, når der opstår
+          en fejl i appen: fejlbeskeden, hvilken side det skete på og
+          oplysninger om browser og enhed. Vi sender ikke navn, e-mail eller
+          træningsdata med, og vi bruger ikke Sentry til at følge, hvordan du
+          bruger appen. Data opbevares i EU. Formålet er at finde og rette fejl
+          (vores legitime interesse, artikel 6, stk. 1, litra f).
         </li>
       </ul>
       <p>

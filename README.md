@@ -166,6 +166,46 @@ Uden site key i Vercel vises intet tjek, og login virker som før. Slår du det 
 
 ---
 
+## Backup (ugentlig)
+
+`.github/workflows/db-backup.yml` tager hver mandag kl. 03:17 UTC et dump af databasen (`public` og `auth`) med `pg_dump` 17, krypterer det med AES-256 og gemmer det som et GitHub Actions-artefakt i 90 dage. Repoet er offentligt, så dumpet krypteres **før** det gemmes. Fotos i Storage er ikke med.
+
+**Opsætning (én gang):** GitHub → Settings → Secrets and variables → Actions → *New repository secret*:
+
+| Secret | Værdi |
+|---|---|
+| `SUPABASE_DB_URL` | Supabase → **Connect** → *Session pooler* (port 5432) med databasens adgangskode indsat. Ikke "Direct connection" – den kræver IPv6, som GitHub ikke har. |
+| `BACKUP_PASSPHRASE` | En lang tilfældig adgangsfrase. **Gem den også i din password-manager** – uden den kan backuppen ikke åbnes. |
+
+Kør derefter workflowet én gang manuelt (Actions → *Ugentlig database-backup* → *Run workflow*) for at se, at det virker.
+
+**Gendannelse:** Hent artefaktet fra kørslen, og kør:
+
+```bash
+gpg -d lwn-ÅÅÅÅ-MM-DD.dump.gpg > lwn.dump        # spørger om adgangsfrasen
+pg_restore --list lwn.dump                         # se indholdet
+pg_restore --no-owner --data-only -d "<forbindelsesstreng>" -t <tabel> lwn.dump   # gendan fx én tabel
+```
+
+Supabase tager desuden selv daglige backups (på betalte planer kan de gendannes fra dashboardet).
+
+---
+
+## Fejlovervågning (Sentry)
+
+Sentry er sat op i `src/instrumentation.ts` (server), `src/instrumentation-client.ts` (browser) og `src/app/global-error.tsx`. Det er **kun aktivt i produktion, når `NEXT_PUBLIC_SENTRY_DSN` er sat**. Privatliv: ingen personoplysninger (`sendDefaultPii: false`), ingen session replay, ingen sessions- eller performance-sporing – kun fejl.
+
+**Opsætning:**
+1. Opret en gratis konto på sentry.io, og vælg **EU som datalokation** (Frankfurt).
+2. Opret et projekt af typen *Next.js*, og kopiér projektets **DSN**.
+3. Vercel → projekt → Settings → Environment Variables: `NEXT_PUBLIC_SENTRY_DSN` = DSN (Production). Redeploy.
+4. Anbefalet i Sentry: Project Settings → Security & Privacy → slå *Prevent Storing of IP Addresses* til.
+5. Valgfrit (læsbare stacktraces): `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` og `SENTRY_PROJECT` i Vercel – så uploades kildekort ved build.
+
+Sentry er nævnt som databehandler i privatlivspolitikken.
+
+---
+
 ## LWN Pro (Stripe) og AI-kvoter
 
 - **Gratis:** centeropsætning med AI-genkendelse (30/md.), opstartsprogrammer (2/md.), logning.

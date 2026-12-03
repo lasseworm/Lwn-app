@@ -1,0 +1,65 @@
+# Ugentlig backup af Supabase-databasen (Trin 5 i byggeplanen).
+#
+# Kræver to repository-secrets (GitHub → Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL    – "Session pooler"-forbindelsesstrengen fra Supabase (Connect → Session pooler),
+#                        med databasens adgangskode indsat. GitHub-runnere har ikke IPv6, så brug pooleren.
+#   BACKUP_PASSPHRASE  – en lang, tilfældig adgangsfrase. Gem den også et sikkert sted uden for GitHub,
+#                        ellers kan backuppen ikke åbnes igen.
+#
+# Repoet er offentligt, så dumpet krypteres (AES-256) FØR det gemmes som artefakt.
+# Artefakter slettes automatisk efter 90 dage. Fotos i Storage er ikke med (kun databasen).
+# Gendannelse: se README, afsnittet "Backup".
+name: Ugentlig database-backup
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # mandag kl. 03:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Tjek at hemmelighederne findes
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Mangler SUPABASE_DB_URL eller BACKUP_PASSPHRASE (se kommentaren øverst i workflowet)."
+            exit 1
+          fi
+
+      - name: Dump databasen (pg_dump 17, samme version som Supabase)
+        run: |
+          mkdir -p out
+          docker run --rm -e SUPABASE_DB_URL -v "$PWD/out:/out" postgres:17 \
+            pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --no-privileges \
+              --schema=public --schema=auth --file=/out/lwn.dump
+          test -s out/lwn.dump
+          echo "Dump: $(du -h out/lwn.dump | cut -f1)"
+
+      - name: Kryptér dumpet
+        run: |
+          stamp=$(date -u +%Y-%m-%d)
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 \
+            --output "out/lwn-${stamp}.dump.gpg" out/lwn.dump <<< "$BACKUP_PASSPHRASE"
+          shred -u out/lwn.dump
+          ls -la out
+
+      - name: Gem krypteret backup (90 dage)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lwn-db-backup-${{ github.run_number }}
+          path: out/*.dump.gpg
+          retention-days: 90
+          if-no-files-found: error
