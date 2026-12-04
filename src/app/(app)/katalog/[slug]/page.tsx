@@ -67,6 +67,24 @@ export default async function MachinePage(props: PageProps<"/katalog/[slug]">) {
         <h1 className="mt-1 text-3xl font-black tracking-tight">{m.name}</h1>
       </header>
 
+      {/* Øvelserne med illustration først, så man ser bevægelsen før beskrivelsen */}
+      {m.exercises && m.exercises.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-bold">{t.catalog.exercises}</h2>
+          <ul className="mt-2 divide-y divide-border">
+            {m.exercises.map((e) => (
+              <li key={e.slug} className="py-3">
+                <ExerciseIllustration slug={e.slug} className="mb-2 max-w-xs" />
+                <span className="block text-base font-semibold">{e.name}</span>
+                <span className="block text-sm text-muted">
+                  {e.default_sets} × {e.default_rep_min}–{e.default_rep_max} · {(e.primary_muscles ?? []).map(muscleName).join(", ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <Card>
         {m.is_multipurpose ? (
           <p className="text-base text-muted">{t.catalog.noFixedMuscles}</p>
@@ -107,23 +125,6 @@ export default async function MachinePage(props: PageProps<"/katalog/[slug]">) {
           </Card>
         );
       })}
-
-      {m.exercises && m.exercises.length > 0 && (
-        <Card>
-          <h2 className="text-lg font-bold">{t.catalog.exercises}</h2>
-          <ul className="mt-2 divide-y divide-border">
-            {m.exercises.map((e) => (
-              <li key={e.slug} className="py-3">
-                <span className="block text-base font-semibold">{e.name}</span>
-                <span className="block text-sm text-muted">
-                  {e.default_sets} × {e.default_rep_min}–{e.default_rep_max} · {(e.primary_muscles ?? []).map(muscleName).join(", ")}
-                </span>
-                <ExerciseIllustration slug={e.slug} className="mt-2 max-w-xs" />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
 
       <p className="text-sm leading-relaxed text-muted">{t.catalog.healthNote}</p>
     </main>
