@@ -247,8 +247,16 @@ export function evaluate(
   return next;
 }
 
-/** Opvarmningssæt: ca. 50 % og 75 % af arbejdsvægten, på gyldige trin og lettere end arbejdsvægten */
-export function warmupSets(workWeight: number | null, settings: WeightSettings | null): { weight: number; reps: number }[] {
+/**
+ * Opvarmningssæt: ca. 50 % og 75 % af arbejdsvægten, på gyldige trin og lettere end arbejdsvægten.
+ * Findes der ingen lettere vægt (arbejdsvægten er maskinens letteste), laves ét opvarmningssæt med
+ * arbejdsvægten og ca. halvt så mange gentagelser som arbejdssættene.
+ */
+export function warmupSets(
+  workWeight: number | null,
+  settings: WeightSettings | null,
+  workReps = 10,
+): { weight: number; reps: number }[] {
   if (workWeight == null || workWeight <= 0) return [];
   const eff = effectiveSettings(settings);
   const out: { weight: number; reps: number }[] = [];
@@ -259,6 +267,7 @@ export function warmupSets(workWeight: number | null, settings: WeightSettings |
     const w = nearestValidWeight(workWeight * factor, eff);
     if (w != null && w < workWeight && !out.some((o) => o.weight === w)) out.push({ weight: w, reps });
   }
+  if (out.length === 0) out.push({ weight: workWeight, reps: Math.max(4, Math.round(workReps / 2)) });
   return out;
 }
 

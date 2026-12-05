@@ -82,7 +82,7 @@ const fmtKg = (n: number | null) => (n == null ? "–" : n.toLocaleString("da-DK
 function buildRows(p: Prescription, plan: PlanTarget, weight: number | null, warmup: boolean, opt: AltOption): Row[] {
   const work: Row[] = Array.from({ length: plan.sets }, () => ({ weight, reps: p.reps, done: false, warmup: false }));
   if (!warmup || opt.load !== "weighted") return work;
-  return [...warmupSets(weight, opt.settings).map((w) => ({ weight: w.weight, reps: w.reps, done: false, warmup: true })), ...work];
+  return [...warmupSets(weight, opt.settings, p.reps).map((w) => ({ weight: w.weight, reps: w.reps, done: false, warmup: true })), ...work];
 }
 
 function initItem(item: SessionItem, option: AltOption, logged: LoggedSet[], warmupEnabled: boolean, now: Date): ItemState {
