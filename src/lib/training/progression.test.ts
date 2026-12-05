@@ -242,7 +242,10 @@ describe("hjælpere", () => {
       { weight: 14, reps: 10 },
       { weight: 28, reps: 5 },
     ]);
-    expect(warmupSets(7, stack)).toEqual([]);
+    // Arbejdsvægten er den letteste: ét sæt med samme vægt og ca. halvt så mange gentagelser
+    expect(warmupSets(7, stack, 12)).toEqual([{ weight: 7, reps: 6 }]);
+    expect(warmupSets(7, stack, 8)).toEqual([{ weight: 7, reps: 4 }]);
+    expect(warmupSets(7, stack, 5)).toEqual([{ weight: 7, reps: 4 }]);
     expect(warmupSets(null, stack)).toEqual([]);
   });
 
