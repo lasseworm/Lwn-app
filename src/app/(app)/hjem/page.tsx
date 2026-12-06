@@ -14,6 +14,7 @@ import { ArrowRight, CalendarCheck, ChevronRight, Clock, Dumbbell, Lightbulb, Se
 import { ReviewForm } from "./review-form";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/i18n";
+import { proVisibleFor } from "@/lib/pro-access";
 
 export const metadata: Metadata = { title: t.nav.home };
 
@@ -284,14 +285,15 @@ export default async function HomePage() {
         )}
       </Card>
 
-      <Card>
-        <h2 className="text-lg font-bold">{t.pro.title}</h2>
-        <p className="mt-1 text-base text-muted">{t.pro.homeCard}</p>
-        <ButtonLink href="/pro" variant="secondary" className="mt-5">
-          {t.pro.homeButton}
-        </ButtonLink>
-      </Card>
-
+      {proVisibleFor(user.email) && (
+        <Card>
+          <h2 className="text-lg font-bold">{t.pro.title}</h2>
+          <p className="mt-1 text-base text-muted">{t.pro.homeCard}</p>
+          <ButtonLink href="/pro" variant="secondary" className="mt-5">
+            {t.pro.homeButton}
+          </ButtonLink>
+        </Card>
+      )}
 
       <Card>
         <h2 className="text-lg font-bold">{t.home.catalogCard}</h2>

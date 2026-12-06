@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PRO_TRIAL_DAYS, siteUrl, stripeRequest } from "@/lib/stripe";
+import { proVisibleFor } from "@/lib/pro-access";
 
 const ACTIVE = ["active", "trialing"];
 
@@ -14,6 +15,7 @@ export async function startCheckout() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/pro");
+  if (!proVisibleFor(user.email)) redirect("/hjem");
 
   const priceId = process.env.STRIPE_PRO_PRICE_ID;
   if (!priceId) throw new Error("Mangler STRIPE_PRO_PRICE_ID. Se .env.example.");
