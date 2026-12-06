@@ -252,6 +252,16 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Login-mails på dansk eller engelsk efter brugerens user_metadata.lang (se README).
+# De samme skabeloner skal sættes ind i Supabase-dashboardet for produktion.
+[auth.email.template.magic_link]
+subject = "{{ if eq (printf \"%v\" .Data.lang) \"en\" }}Your login link for LWN{{ else }}Dit login-link til LWN{{ end }}"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "{{ if eq (printf \"%v\" .Data.lang) \"en\" }}Confirm your email for LWN{{ else }}Bekræft din e-mail til LWN{{ end }}"
+content_path = "./supabase/templates/confirmation.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

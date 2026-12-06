@@ -136,6 +136,20 @@ Vercel → Settings → Domains → tilføj `lwn.dk` (og `www.lwn.dk`). Opret de
 
 ---
 
+## Login-mails på dansk og engelsk
+
+Supabase sender den samme skabelon til alle, så skabelonerne i `supabase/templates/` vælger sprog ud fra
+brugerens `user_metadata.lang`. Appen gemmer sproget, når en ny bruger beder om et login-link, når man
+logger ind, og når man skifter sprog under Profil. Mangler `lang`, bliver mailen dansk.
+
+Lokalt bruges skabelonerne automatisk (`supabase/config.toml`). I produktion skal de sættes ind i
+Supabase-dashboardet under **Authentication → Emails → Templates**:
+
+| Skabelon | Emne (Subject) | Indhold (Body) |
+| :-- | :-- | :-- |
+| Magic link | `{{ if eq (printf "%v" .Data.lang) "en" }}Your login link for LWN{{ else }}Dit login-link til LWN{{ end }}` | `supabase/templates/magic_link.html` |
+| Confirm signup | `{{ if eq (printf "%v" .Data.lang) "en" }}Confirm your email for LWN{{ else }}Bekræft din e-mail til LWN{{ end }}` | `supabase/templates/confirmation.html` |
+
 ## CAPTCHA på login (Cloudflare Turnstile)
 
 Login-formularen (magic link) er beskyttet mod robotter med Cloudflare Turnstile. Tjekket kører

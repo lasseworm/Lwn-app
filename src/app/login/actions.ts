@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getOrigin } from "@/lib/origin";
 import { safeNext } from "@/lib/safe-next";
-import { getT } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 export type LoginState =
   | { status: "idle" }
@@ -37,6 +37,8 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
       emailRedirectTo: callbackUrl(await getOrigin(), next),
       shouldCreateUser: true,
       captchaToken,
+      // Nye brugere får sproget med, så login-mailen er på det rigtige sprog (se supabase/templates)
+      data: { lang: await getLocale() },
     },
   });
 
