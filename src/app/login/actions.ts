@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getOrigin } from "@/lib/origin";
 import { safeNext } from "@/lib/safe-next";
 import { getLocale, getT } from "@/i18n/server";
+import { rememberLanguageForEmail } from "@/lib/user-language";
 
 export type LoginState =
   | { status: "idle" }
@@ -30,6 +31,10 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
   // under Authentication → Attack Protection. Er det slået fra, ignoreres det.
   const captchaToken = String(formData.get("captchaToken") ?? "").trim() || undefined;
 
+  // Mailen skal komme på det sprog, man har valgt nu – også for en eksisterende bruger
+  const locale = await getLocale();
+  await rememberLanguageForEmail(email, locale);
+
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
@@ -38,7 +43,7 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
       shouldCreateUser: true,
       captchaToken,
       // Nye brugere får sproget med, så login-mailen er på det rigtige sprog (se supabase/templates)
-      data: { lang: await getLocale() },
+      data: { lang: locale },
     },
   });
 
