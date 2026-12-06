@@ -3,11 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { loadTypeFor, type CatalogExercise, type GymEquipmentItem, type Preference } from "./generator";
 import type { LastSession } from "./recovery";
+import { dayName, exerciseName, machineName, type Dictionary } from "@/i18n";
 
 type Db = SupabaseClient<Database>;
 
-/** Øvelseskatalog i den form, generatoren bruger */
-export async function loadCatalog(supabase: Db): Promise<CatalogExercise[]> {
+/** Øvelseskatalog i den form, generatoren bruger. Med `t` får øvelserne navne på brugerens sprog. */
+export async function loadCatalog(supabase: Db, t?: Dictionary): Promise<CatalogExercise[]> {
   const { data, error } = await supabase
     .from("exercises")
     .select(
@@ -19,7 +20,7 @@ export async function loadCatalog(supabase: Db): Promise<CatalogExercise[]> {
     .map((e) => ({
       id: e.id,
       slug: e.slug ?? e.id,
-      name: e.name,
+      name: t ? exerciseName(t, e) : e.name,
       machine_type_slug: e.machine_types!.slug,
       machine_category: e.machine_types!.category,
       movement_pattern: e.movement_pattern,
@@ -76,8 +77,8 @@ export async function loadPreferences(supabase: Db, userId: string): Promise<Rec
   );
 }
 
-/** Aktivt program med dage og øvelser i rækkefølge */
-export async function loadActiveProgram(supabase: Db, userId: string) {
+/** Aktivt program med dage og øvelser i rækkefølge. Med `t` får dage, øvelser og maskiner navne på brugerens sprog. */
+export async function loadActiveProgram(supabase: Db, userId: string, t?: Dictionary) {
   const { data: program } = await supabase
     .from("programs")
     .select("id, gym_id, sessions_per_week, version, generated_at")
@@ -91,7 +92,7 @@ export async function loadActiveProgram(supabase: Db, userId: string) {
   const { data: days } = await supabase
     .from("program_days")
     .select(
-      "id, day_index, name, program_exercises(id, position, sets, rep_min, rep_max, exercise_id, equipment_id, exercises(id, name, measure, primary_muscles, machine_types(slug, name)))",
+      "id, day_index, name, program_exercises(id, position, sets, rep_min, rep_max, exercise_id, equipment_id, exercises(id, slug, name, measure, primary_muscles, machine_types(slug, name)))",
     )
     .eq("program_id", program.id)
     .order("day_index");
@@ -100,7 +101,21 @@ export async function loadActiveProgram(supabase: Db, userId: string) {
     ...program,
     days: (days ?? []).map((d) => ({
       ...d,
-      program_exercises: [...(d.program_exercises ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
+      name: t && d.name ? dayName(t, d.name) : d.name,
+      program_exercises: [...(d.program_exercises ?? [])]
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+        .map((pe) =>
+          t && pe.exercises
+            ? {
+                ...pe,
+                exercises: {
+                  ...pe.exercises,
+                  name: exerciseName(t, pe.exercises),
+                  machine_types: pe.exercises.machine_types && { ...pe.exercises.machine_types, name: machineName(t, pe.exercises.machine_types) },
+                },
+              }
+            : pe,
+        ),
     })),
   };
 }

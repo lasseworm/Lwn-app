@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { saveProfile, type FormState } from "../program/actions";
 
 type Defaults = { experience: string | null; goal: string | null; sessions: number; warmup: boolean };
@@ -14,12 +14,14 @@ const radioClass = "h-5 w-5 shrink-0 accent-[var(--accent)]";
 export function OnboardingForm({
   defaults,
   returnTo,
-  submitLabel = t.onboarding.save,
+  submitLabel,
 }: {
   defaults: Defaults;
   returnTo?: string;
   submitLabel?: string;
 }) {
+  const t = useT();
+  submitLabel ??= t.onboarding.save;
   const [state, action, pending] = useActionState<FormState, FormData>(saveProfile, {});
   return (
     <form action={action} className="space-y-8">
@@ -53,7 +55,7 @@ export function OnboardingForm({
           <label key={n} className={optionClass}>
             <input type="radio" name="sessions" value={n} defaultChecked={defaults.sessions === n} required className={radioClass} />
             <span>
-              <span className="block text-base font-semibold">{n} pas</span>
+              <span className="block text-base font-semibold">{t.onboarding.sessionsOption(n)}</span>
               <span className="block text-sm text-muted">{t.onboarding.sessionsHint[n]}</span>
             </span>
           </label>

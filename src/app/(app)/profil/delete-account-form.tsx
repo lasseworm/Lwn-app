@@ -2,10 +2,11 @@
 
 import { useActionState } from "react";
 import { Button, inputClass } from "@/components/ui";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { deleteAccount, type DeleteState } from "./actions";
 
 export function DeleteAccountForm() {
+  const t = useT();
   const [state, action, pending] = useActionState<DeleteState, FormData>(deleteAccount, {});
   return (
     <form action={action} className="mt-3 space-y-3">

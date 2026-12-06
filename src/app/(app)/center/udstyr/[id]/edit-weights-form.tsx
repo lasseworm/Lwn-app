@@ -2,8 +2,9 @@
 
 import { useActionState } from "react";
 import { Button, inputClass } from "@/components/ui";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { updateEquipment, type FormState } from "../../actions";
+import { Check } from "lucide-react";
 
 type Props = {
   equipment: {
@@ -19,6 +20,7 @@ type Props = {
 const fmt = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
 
 export function EditWeightsForm({ equipment: e }: Props) {
+  const t = useT();
   const [state, action, pending] = useActionState<FormState, FormData>(updateEquipment, {});
   const field = (name: string, label: string, value: number | null) => (
     <label className="block">
@@ -45,8 +47,9 @@ export function EditWeightsForm({ equipment: e }: Props) {
         </p>
       )}
       {state.saved && (
-        <p role="status" className="text-sm text-muted">
-          ✓ {t.equipment.saveChanges}
+        <p role="status" className="flex items-start gap-2 text-sm text-muted">
+          <Check aria-hidden size={18} strokeWidth={3} className="mt-0.5 shrink-0 text-accent-text" />
+          {t.equipment.saveChanges}
         </p>
       )}
       <Button type="submit" variant="dark" disabled={pending}>

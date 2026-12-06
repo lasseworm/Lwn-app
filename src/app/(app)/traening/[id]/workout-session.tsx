@@ -17,7 +17,8 @@ import {
   type ProgressState,
 } from "@/lib/training/progression";
 import { validWeights } from "@/lib/equipment/weights";
-import { muscleName, t } from "@/i18n";
+import { muscleName } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { ExerciseIllustration } from "@/components/exercise-illustration";
 import { deleteSet, finishWorkout, logSet, savePreference, updateSet } from "../actions";
 
@@ -77,7 +78,7 @@ type ItemState = {
   status: "active" | "skipped" | "stopped";
 };
 
-const fmtKg = (n: number | null) => (n == null ? "–" : n.toLocaleString("da-DK", { maximumFractionDigits: 2 }));
+const fmtKg = (intl: string, n: number | null) => (n == null ? "–" : n.toLocaleString(intl, { maximumFractionDigits: 2 }));
 
 function buildRows(p: Prescription, plan: PlanTarget, weight: number | null, warmup: boolean, opt: AltOption): Row[] {
   const work: Row[] = Array.from({ length: plan.sets }, () => ({ weight, reps: p.reps, done: false, warmup: false }));
@@ -186,6 +187,7 @@ export function WorkoutSession({
   warmupEnabled: boolean;
   nowIso: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const now = useMemo(() => new Date(nowIso), [nowIso]);
   const { holds, toggle: toggleHold } = useStoredHolds(workoutId);
@@ -381,7 +383,7 @@ export function WorkoutSession({
       {/* -------------------------------------------------------------- Oversigt */}
       <header>
         <p className="text-sm font-semibold uppercase tracking-widest text-muted">{title}</p>
-        <nav aria-label="Øvelser" className="mt-3 flex gap-1.5">
+        <nav aria-label={t.workout.exercisesNav} className="-my-2 mt-1 flex gap-1.5">
           {state.map((s, i) => {
             const allDone = s.rows.filter((r) => !r.warmup).every((r) => r.done);
             return (
@@ -391,14 +393,20 @@ export function WorkoutSession({
                 onClick={() => go(i)}
                 aria-label={`${i + 1}. ${s.option.name}`}
                 aria-current={i === index ? "step" : undefined}
-                className={`h-2.5 flex-1 rounded-full ${
-                  i === index ? "bg-foreground" : s.status !== "active" ? "bg-border" : allDone ? "bg-accent" : "bg-border/70 ring-1 ring-border"
-                }`}
-              />
+                className="flex min-h-11 flex-1 items-center"
+              >
+                {/* Tynd streg, men hele 44 px høje felt kan trykkes */}
+                <span
+                  aria-hidden
+                  className={`block h-2.5 w-full rounded-full ${
+                    i === index ? "bg-foreground" : s.status !== "active" ? "bg-border" : allDone ? "bg-accent" : "bg-border/70 ring-1 ring-border"
+                  }`}
+                />
+              </button>
             );
           })}
         </nav>
-        <p className="mt-2 text-sm text-muted">{t.workout.exerciseOf(index + 1, state.length)}</p>
+        <p className="text-sm text-muted">{t.workout.exerciseOf(index + 1, state.length)}</p>
       </header>
 
       {notice && (
@@ -413,8 +421,8 @@ export function WorkoutSession({
           <div className="min-w-0 flex-1">
             <h1 className="text-3xl font-black leading-tight tracking-tight">{opt.name}</h1>
             <p className="mt-1 text-sm text-muted">
-              {opt.primaryMuscles.map(muscleName).join(", ")} ·{" "}
-              <Link href={`/katalog/${opt.machineTypeSlug}`} className="font-semibold underline underline-offset-2">
+              {opt.primaryMuscles.map((m) => muscleName(t, m)).join(", ")} ·{" "}
+              <Link href={`/katalog/${opt.machineTypeSlug}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">
                 {t.workout.instructions}
               </Link>
             </p>
@@ -441,7 +449,7 @@ export function WorkoutSession({
               <p className="mt-1 text-2xl font-black tracking-tight">
                 {cur.plan.sets} × {p.reps}
                 {timed && ` ${t.workout.seconds}`}
-                {showWeight && cur.targetWeight != null && ` · ${fmtKg(cur.targetWeight)} kg`}
+                {showWeight && cur.targetWeight != null && ` · ${fmtKg(t.intl, cur.targetWeight)} kg`}
                 {!showWeight && ` · ${t.workout.bodyweight}`}
               </p>
               {p.fromHold && <p className="mt-1 text-sm text-muted">{t.workout.holdNote}</p>}
@@ -462,10 +470,10 @@ export function WorkoutSession({
                 <p className="text-base font-bold">{t.workout.pauseTitle(p.pause.days)}</p>
                 <p className="text-sm">{t.workout.pauseText}</p>
                 {p.pause.suggestedWeight != null && (
-                  <Button onClick={() => chooseWeight(p.pause!.suggestedWeight!)}>{t.workout.pauseLighter(fmtKg(p.pause.suggestedWeight))}</Button>
+                  <Button onClick={() => chooseWeight(p.pause!.suggestedWeight!)}>{t.workout.pauseLighter(fmtKg(t.intl, p.pause.suggestedWeight))}</Button>
                 )}
                 <Button variant="secondary" onClick={() => (p.weight != null ? chooseWeight(p.weight) : update((s) => ({ ...s, started: true })))}>
-                  {t.workout.pauseKeep(fmtKg(p.weight))}
+                  {t.workout.pauseKeep(fmtKg(t.intl, p.weight))}
                 </Button>
               </div>
             )}
@@ -477,12 +485,27 @@ export function WorkoutSession({
                   const label = r.warmup ? t.workout.warmup : t.workout.set(setNumberOf(ri));
                   return (
                     <li key={ri} className={`rounded-2xl border p-2 ${r.done ? "border-accent/50 bg-accent/10" : "border-border"}`}>
-                      <span className="mb-1 block px-1 text-xs font-semibold text-muted">{label}</span>
+                      <div className="mb-2 flex items-center gap-2 pl-1">
+                        <span className="flex-1 text-sm font-semibold text-muted">{label}</span>
+                        {timed && !r.done && <HoldTimer key={`${cur.key}-${ri}-${r.reps}`} seconds={r.reps} />}
+                        <button
+                          type="button"
+                          onClick={() => void toggleRow(ri)}
+                          disabled={r.busy}
+                          aria-pressed={r.done}
+                          aria-label={r.done ? `${t.workout.undo}: ${label}` : `${t.workout.done}: ${label}`}
+                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none ${
+                            r.done ? "border-accent bg-accent text-accent-foreground" : "border-border"
+                          } disabled:opacity-50`}
+                        >
+                          <Check aria-hidden size={24} strokeWidth={3} />
+                        </button>
+                      </div>
                       <div className="flex items-center gap-2">
                         {showWeight && (
                           <Stepper
                             label={t.workout.kg}
-                            value={fmtKg(r.weight)}
+                            value={fmtKg(t.intl, r.weight)}
                             onMinus={() => changeRow(ri, { weight: stepWeight(r.weight, -1, opt.settings) })}
                             onPlus={() => changeRow(ri, { weight: stepWeight(r.weight, 1, opt.settings) })}
                           />
@@ -493,19 +516,6 @@ export function WorkoutSession({
                           onMinus={() => changeRow(ri, { reps: Math.max(0, r.reps - repStep) })}
                           onPlus={() => changeRow(ri, { reps: Math.min(timed ? 300 : 100, r.reps + repStep) })}
                         />
-                        {timed && !r.done && <HoldTimer key={`${cur.key}-${ri}-${r.reps}`} seconds={r.reps} />}
-                        <button
-                          type="button"
-                          onClick={() => void toggleRow(ri)}
-                          disabled={r.busy}
-                          aria-pressed={r.done}
-                          aria-label={r.done ? `${t.workout.undo}: ${label}` : `${t.workout.done}: ${label}`}
-                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${
-                            r.done ? "border-accent bg-accent text-accent-foreground" : "border-border"
-                          } disabled:opacity-50`}
-                        >
-                          <Check aria-hidden size={24} strokeWidth={3} />
-                        </button>
                       </div>
                     </li>
                   );
@@ -525,8 +535,9 @@ export function WorkoutSession({
               </SmallButton>
             </div>
             {hold && (
-              <p role="status" className="text-sm text-muted">
-                ✓ {t.workout.progressionDidNotWorkOn}
+              <p role="status" className="flex items-center gap-1.5 text-sm text-muted">
+                <Check aria-hidden size={16} strokeWidth={3} className="shrink-0" />
+                {t.workout.progressionDidNotWorkOn}
               </p>
             )}
           </>
@@ -599,6 +610,7 @@ export function WorkoutSession({
  * så man ikke skal kigge på telefonen undervejs. Sættet markeres stadig selv som udført.
  */
 function HoldTimer({ seconds }: { seconds: number }) {
+  const t = useT();
   const [left, setLeft] = useState<number | null>(null);
   const audio = useRef<AudioContext | null>(null);
 
@@ -675,14 +687,14 @@ function HoldTimer({ seconds }: { seconds: number }) {
 function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
   return (
     <div className="flex min-w-0 flex-1 items-center">
-      <button type="button" onClick={onMinus} aria-label={`${label} minus`} className="flex h-12 w-9 shrink-0 items-center justify-center rounded-l-xl bg-background">
+      <button type="button" onClick={onMinus} aria-label={`${label} minus`} className="flex h-12 w-11 shrink-0 items-center justify-center rounded-l-xl bg-background">
         <Minus aria-hidden size={18} />
       </button>
       <span className="flex h-12 min-w-0 flex-1 flex-col items-center justify-center bg-background leading-none">
         <span className="text-lg font-bold tabular-nums">{value}</span>
-        <span className="text-[10px] font-semibold uppercase text-muted">{label}</span>
+        <span className="text-xs font-semibold uppercase text-muted">{label}</span>
       </span>
-      <button type="button" onClick={onPlus} aria-label={`${label} plus`} className="flex h-12 w-9 shrink-0 items-center justify-center rounded-r-xl bg-background">
+      <button type="button" onClick={onPlus} aria-label={`${label} plus`} className="flex h-12 w-11 shrink-0 items-center justify-center rounded-r-xl bg-background">
         <Plus aria-hidden size={18} />
       </button>
     </div>
@@ -715,6 +727,7 @@ function SmallButton({
 }
 
 function StartWeightPicker({ weights, assisted, onChoose }: { weights: number[]; assisted: boolean; onChoose: (w: number) => void }) {
+  const t = useT();
   // Assisteret: start med rigeligt hjælp (midt i stakken); ellers den letteste vægt
   const [i, setI] = useState(assisted ? Math.floor(weights.length / 2) : 0);
   const w = weights[i] ?? 0;
@@ -723,15 +736,15 @@ function StartWeightPicker({ weights, assisted, onChoose }: { weights: number[];
       <p className="text-base font-bold">{t.workout.startWeightTitle}</p>
       <p className="text-sm">{assisted ? t.workout.assistedHint : t.workout.startWeightHint}</p>
       <div className="flex items-center justify-center gap-4">
-        <button type="button" onClick={() => setI(Math.max(0, i - 1))} aria-label="Lettere" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
+        <button type="button" onClick={() => setI(Math.max(0, i - 1))} aria-label={t.workout.lighter} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
           <Minus aria-hidden />
         </button>
-        <span className="min-w-24 text-center text-3xl font-black tabular-nums">{fmtKg(w)} kg</span>
-        <button type="button" onClick={() => setI(Math.min(weights.length - 1, i + 1))} aria-label="Tungere" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
+        <span className="min-w-24 text-center text-3xl font-black tabular-nums">{fmtKg(t.intl, w)} kg</span>
+        <button type="button" onClick={() => setI(Math.min(weights.length - 1, i + 1))} aria-label={t.workout.heavier} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
           <Plus aria-hidden />
         </button>
       </div>
-      <Button onClick={() => onChoose(w)}>{t.workout.useWeight(fmtKg(w))}</Button>
+      <Button onClick={() => onChoose(w)}>{t.workout.useWeight(fmtKg(t.intl, w))}</Button>
     </div>
   );
 }
@@ -766,6 +779,7 @@ function AlternativesSheet({
   onPick: (o: AltOption, reason: string, remember: boolean) => void;
   onSkip: (reason: string, remember: boolean) => void;
 }) {
+  const t = useT();
   const reason = "dislike";
   const [remember, setRemember] = useState(true);
   const [i, setI] = useState(0);
@@ -799,7 +813,7 @@ function AlternativesSheet({
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xl font-bold">{o.name}</p>
-                <p className="text-sm text-muted">{o.primaryMuscles.map(muscleName).join(", ")}</p>
+                <p className="text-sm text-muted">{o.primaryMuscles.map((m) => muscleName(t, m)).join(", ")}</p>
               </div>
               {o.photoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element -- signeret URL, udløber efter 1 time

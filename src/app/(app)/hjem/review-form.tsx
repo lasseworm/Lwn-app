@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import type { GenerateState } from "../program/actions";
 
 /** 12-ugers-opdatering: nyt program, evt. med flere frie vægte */
@@ -13,6 +13,7 @@ export function ReviewForm({
   action: (prev: GenerateState, formData: FormData) => Promise<GenerateState>;
   sessions: number;
 }) {
+  const t = useT();
   const [state, formAction, pending] = useActionState<GenerateState, FormData>(action, {});
   return (
     <form action={formAction} className="space-y-3">

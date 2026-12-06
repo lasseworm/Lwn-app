@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/gyms";
 import { generateProgram, type Experience } from "@/lib/training/generator";
 import { loadCatalog, loadGymEquipment, loadPreferences, openWorkout } from "@/lib/training/data";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 
 const EXPERIENCE = ["beginner", "returning", "intermediate"] as const;
 const GOALS = ["strength", "muscle", "health", "habit"] as const;
@@ -14,6 +14,7 @@ export type FormState = { error?: string };
 
 /** Onboarding: erfaring, mål, pas/uge (+ opvarmning). Sender videre til næste trin i flowet. */
 export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
+  const t = await getT();
   const experience = String(formData.get("experience") ?? "");
   const goal = String(formData.get("goal") ?? "");
   const sessions = Number(formData.get("sessions"));
@@ -48,6 +49,7 @@ export type GenerateState = { error?: string; uncovered?: string[] };
 
 /** Generér (eller generér nyt) program ud fra profil, aktivt center, udstyr og præferencer */
 export async function createProgram(_prev: GenerateState, formData: FormData): Promise<GenerateState> {
+  const t = await getT();
   const { supabase, user } = await requireUser();
   const { data: profile } = await supabase
     .from("profiles")

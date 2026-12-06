@@ -5,21 +5,25 @@ import { requireUser } from "@/lib/gyms";
 import { dayMuscles, lastFinishedSession, loadActiveProgram, nextProgramDay, openWorkout } from "@/lib/training/data";
 import { restAdvice, restFriendlyDay } from "@/lib/training/recovery";
 import { RestNotice } from "@/components/rest-notice";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { GenerateForm } from "./generate-form";
 import { startWorkout } from "./actions";
 
-export const metadata: Metadata = { title: t.program.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.program.title };
+}
 
-const fmtKg = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 2 });
+const fmtKg = (intl: string, n: number) => n.toLocaleString(intl, { maximumFractionDigits: 2 });
 
 export default async function ProgramPage(props: PageProps<"/program">) {
+  const t = await getT();
   const sp = await props.searchParams;
   const { supabase, user } = await requireUser();
 
   const [{ data: profile }, program, open] = await Promise.all([
     supabase.from("profiles").select("experience_level, sessions_per_week, active_gym_id").eq("id", user.id).maybeSingle(),
-    loadActiveProgram(supabase, user.id),
+    loadActiveProgram(supabase, user.id, t),
     openWorkout(supabase, user.id),
   ]);
 
@@ -100,7 +104,7 @@ export default async function ProgramPage(props: PageProps<"/program">) {
   return (
     <Main>
       <p className="-mt-3 text-sm text-muted">
-        {t.program.version(program.version ?? 1, program.generated_at ? new Date(program.generated_at).toLocaleDateString("da-DK") : "")}
+        {t.program.version(program.version ?? 1, program.generated_at ? new Date(program.generated_at).toLocaleDateString(t.intl) : "")}
       </p>
 
       {isNew && (
@@ -151,13 +155,13 @@ export default async function ProgramPage(props: PageProps<"/program">) {
                       <span className="block text-sm text-muted">
                         {t.program.setsReps(pe.sets ?? 0, pe.rep_min ?? 0, pe.rep_max ?? 0)}
                         {pe.exercises?.measure === "seconds" && ` ${t.workout.seconds}`}
-                        {p?.current_weight_kg != null && ` · ${fmtKg(p.current_weight_kg)} kg × ${p.current_reps}`}
+                        {p?.current_weight_kg != null && ` · ${fmtKg(t.intl, p.current_weight_kg)} kg × ${p.current_reps}`}
                       </span>
                     </span>
                     {pe.exercises?.machine_types?.slug && (
                       <Link
                         href={`/katalog/${pe.exercises.machine_types.slug}`}
-                        className="shrink-0 text-sm font-semibold text-muted underline underline-offset-2"
+                        className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-muted underline underline-offset-2"
                       >
                         {t.workout.instructions}
                       </Link>
@@ -191,7 +195,8 @@ export default async function ProgramPage(props: PageProps<"/program">) {
 }
 
 /** Kort forklaring af dobbelt progression og hvile – vises lige efter et nyt program */
-function ProgressionExplainer({ hideTitle = false }: { hideTitle?: boolean }) {
+async function ProgressionExplainer({ hideTitle = false }: { hideTitle?: boolean }) {
+  const t = await getT();
   return (
     <div className="space-y-3">
       {!hideTitle && <h2 className="text-xl font-bold">{t.program.progressionTitle}</h2>}
@@ -206,7 +211,8 @@ function ProgressionExplainer({ hideTitle = false }: { hideTitle?: boolean }) {
   );
 }
 
-function Main({ children }: { children: React.ReactNode }) {
+async function Main({ children }: { children: React.ReactNode }) {
+  const t = await getT();
   return (
     <main className="space-y-5">
       <h1 className="text-3xl font-black tracking-tight">{t.program.title}</h1>

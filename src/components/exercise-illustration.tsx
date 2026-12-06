@@ -1,11 +1,14 @@
+"use client";
+
 import { anchor, FLOOR_Y, solve, type Joints, type PoseSpec, type Prop, type Pt } from "@/content/illustrations/geometry";
 import Image from "next/image";
 import { illustrations } from "@/content/illustrations";
 import { illustrationPhotos } from "@/content/illustrations/photos";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 
 /** Illustration af en øvelse i to trin (start → slut): foto, hvis det findes, ellers en MIDLERTIDIG stregtegning. */
 export function ExerciseIllustration({ slug, className = "" }: { slug: string | null | undefined; className?: string }) {
+  const t = useT();
   const photo = slug ? illustrationPhotos[slug] : undefined;
   if (photo) {
     // Fotoet har start og slut side om side – det skal have hele bredden for at kunne ses

@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/gyms";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { OnboardingForm } from "./onboarding-form";
 
-export const metadata: Metadata = { title: t.onboarding.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.onboarding.title };
+}
 
 export default async function OnboardingPage() {
+  const t = await getT();
   const { supabase, user } = await requireUser();
   const { data: profile } = await supabase
     .from("profiles")

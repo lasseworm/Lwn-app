@@ -5,18 +5,24 @@ import { BackLink, Button, ButtonLink, Card, StatusBadge } from "@/components/ui
 import { requireUser } from "@/lib/gyms";
 import { PHOTO_BUCKET } from "@/lib/ai/photo";
 import { validWeights } from "@/lib/equipment/weights";
-import { muscleName, t } from "@/i18n";
+import { exerciseName, machineName, muscleName } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { confirmEquipment, reportEquipment, setEquipmentRemoved } from "../../actions";
 import { EditWeightsForm } from "./edit-weights-form";
 import { PhotoControls } from "./photo-controls";
 import { ExerciseIllustration } from "@/components/exercise-illustration";
 import { ConfirmSubmit } from "@/components/confirm-submit";
+import { Check } from "lucide-react";
 
-export const metadata: Metadata = { title: t.gym.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.gym.title };
+}
 
-const fmtKg = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 2 });
+const fmtKg = (intl: string, n: number) => n.toLocaleString(intl, { maximumFractionDigits: 2 });
 
 export default async function EquipmentPage(props: PageProps<"/center/udstyr/[id]">) {
+  const t = await getT();
   const { id } = await props.params;
   const sp = await props.searchParams;
   const justAdded = sp.ny === "1";
@@ -48,7 +54,7 @@ export default async function EquipmentPage(props: PageProps<"/center/udstyr/[id
   }
 
   const mt = e.machine_types;
-  const exercises = [...(mt?.exercises ?? [])].sort((a, b) => a.name.localeCompare(b.name, "da"));
+  const exercises = (mt?.exercises ?? []).map((x) => ({ ...x, name: exerciseName(t, x) })).sort((a, b) => a.name.localeCompare(b.name, t.intl));
   // Alle muskler maskinen træner: maskintypens egne først, derefter dem fra de øvrige øvelser
   const muscles = [...new Set([...(mt?.primary_muscles ?? []), ...exercises.flatMap((x) => x.primary_muscles ?? [])])];
   const status = e.status ?? "pending";
@@ -65,8 +71,9 @@ export default async function EquipmentPage(props: PageProps<"/center/udstyr/[id
       <BackLink href="/center" label={e.gyms?.name ?? t.gym.title} />
 
       {justAdded && (
-        <p role="status" className="rounded-2xl border border-accent/50 bg-accent/15 p-4 text-sm">
-          ✓ {t.equipment.savedPending}
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-accent/50 bg-accent/15 p-4 text-sm">
+          <Check aria-hidden size={18} strokeWidth={3} className="mt-0.5 shrink-0 text-accent-text" />
+          {t.equipment.savedPending}
         </p>
       )}
 
@@ -84,7 +91,7 @@ export default async function EquipmentPage(props: PageProps<"/center/udstyr/[id
           equipmentId={e.id}
           gymId={e.gym_id ?? ""}
           photoUrl={photoUrl}
-          alt={mt?.name ?? ""}
+          alt={mt ? machineName(t, mt) : ""}
           canChange={canChangePhoto}
         />
       )}
@@ -96,10 +103,10 @@ export default async function EquipmentPage(props: PageProps<"/center/udstyr/[id
           </span>
           <StatusBadge status={status} label={t.equipment.status[status]} />
         </div>
-        <h1 className="mt-1 text-3xl font-black tracking-tight">{mt?.name}</h1>
+        <h1 className="mt-1 text-3xl font-black tracking-tight">{mt ? machineName(t, mt) : ""}</h1>
         {e.custom_name && <p className="mt-1 text-base text-muted">{e.custom_name}</p>}
         <p className="mt-1 text-sm text-muted">
-          {muscles.length > 0 && `${muscles.map(muscleName).join(", ")} · `}
+          {muscles.length > 0 && `${muscles.map((m) => muscleName(t, m)).join(", ")} · `}
           {t.equipment.confirmations(e.confirmations ?? 0)}
         </p>
         {mt && (
@@ -117,7 +124,7 @@ export default async function EquipmentPage(props: PageProps<"/center/udstyr/[id
             {exercises.map((x) => (
               <li key={x.slug} className="py-3">
                 <span className="block text-base font-semibold">{x.name}</span>
-                <span className="block text-sm text-muted">{(x.primary_muscles ?? []).map(muscleName).join(", ")}</span>
+                <span className="block text-sm text-muted">{(x.primary_muscles ?? []).map((m) => muscleName(t, m)).join(", ")}</span>
                 <ExerciseIllustration slug={x.slug} className="mt-2 max-w-xs" />
               </li>
             ))}
@@ -130,11 +137,10 @@ export default async function EquipmentPage(props: PageProps<"/center/udstyr/[id
         {e.weight_step_kg ? (
           <>
             <p className="mt-1 text-base">
-              {fmtKg(e.weight_step_kg)} kg-trin
-              {e.extra_plate_kg ? ` + mellemplade ${fmtKg(e.extra_plate_kg)} kg` : ""}
+              {t.equipment.stepSummary(fmtKg(t.intl, e.weight_step_kg), e.extra_plate_kg ? fmtKg(t.intl, e.extra_plate_kg) : null)}
             </p>
             <p className="mt-2 text-sm text-muted">
-              {weights.slice(0, 12).map(fmtKg).join(" · ")}
+              {weights.slice(0, 12).map((n) => fmtKg(t.intl, n)).join(" · ")}
               {weights.length > 12 ? " …" : ""} kg
             </p>
           </>

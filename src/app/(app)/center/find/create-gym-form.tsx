@@ -2,10 +2,11 @@
 
 import { useActionState } from "react";
 import { Button, inputClass } from "@/components/ui";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { createGym, type CreateGymState } from "../actions";
 
 export function CreateGymForm({ defaultName }: { defaultName: string }) {
+  const t = useT();
   const [state, action, pending] = useActionState<CreateGymState, FormData>(createGym, {});
   return (
     <form action={action} className="space-y-3">

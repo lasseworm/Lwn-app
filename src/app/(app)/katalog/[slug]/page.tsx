@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Card, SampleBadge } from "@/components/ui";
 import { ExerciseIllustration } from "@/components/exercise-illustration";
 import { createClient } from "@/lib/supabase/server";
-import { muscleName, t } from "@/i18n";
+import { catalogInstructions, exerciseName, machineName, muscleName } from "@/i18n";
+import { getT } from "@/i18n/server";
 
 type Instructions = Partial<{
   adjustment: string[];
@@ -39,17 +40,19 @@ async function getMachine(slug: string) {
 }
 
 export async function generateMetadata(props: PageProps<"/katalog/[slug]">): Promise<Metadata> {
+  const t = await getT();
   const { slug } = await props.params;
   const m = await getMachine(slug);
-  return { title: m?.name ?? t.catalog.title };
+  return { title: m ? machineName(t, m) : t.catalog.title };
 }
 
 export default async function MachinePage(props: PageProps<"/katalog/[slug]">) {
+  const t = await getT();
   const { slug } = await props.params;
   const m = await getMachine(slug);
   if (!m) notFound();
 
-  const ins = (m.instructions ?? {}) as Instructions;
+  const ins = (catalogInstructions(t, "machines", m.slug, m.instructions as Instructions | null) ?? {}) as Instructions;
 
   return (
     <main className="space-y-5">
@@ -64,7 +67,7 @@ export default async function MachinePage(props: PageProps<"/katalog/[slug]">) {
           </span>
           {m.is_sample && <SampleBadge label={t.catalog.sampleBadge} />}
         </div>
-        <h1 className="mt-1 text-3xl font-black tracking-tight">{m.name}</h1>
+        <h1 className="mt-1 text-3xl font-black tracking-tight">{machineName(t, m)}</h1>
       </header>
 
       {/* Øvelserne med illustration først, så man ser bevægelsen før beskrivelsen */}
@@ -75,9 +78,9 @@ export default async function MachinePage(props: PageProps<"/katalog/[slug]">) {
             {m.exercises.map((e) => (
               <li key={e.slug} className="py-3">
                 <ExerciseIllustration slug={e.slug} className="mb-2 max-w-xs" />
-                <span className="block text-base font-semibold">{e.name}</span>
+                <span className="block text-base font-semibold">{exerciseName(t, e)}</span>
                 <span className="block text-sm text-muted">
-                  {e.default_sets} × {e.default_rep_min}–{e.default_rep_max} · {(e.primary_muscles ?? []).map(muscleName).join(", ")}
+                  {e.default_sets} × {e.default_rep_min}–{e.default_rep_max} · {(e.primary_muscles ?? []).map((m) => muscleName(t, m)).join(", ")}
                 </span>
               </li>
             ))}
@@ -92,12 +95,12 @@ export default async function MachinePage(props: PageProps<"/katalog/[slug]">) {
           <dl className="space-y-3">
             <div>
               <dt className="text-sm font-semibold text-muted">{t.catalog.primary}</dt>
-              <dd className="text-base font-semibold">{(m.primary_muscles ?? []).map(muscleName).join(", ")}</dd>
+              <dd className="text-base font-semibold">{(m.primary_muscles ?? []).map((m) => muscleName(t, m)).join(", ")}</dd>
             </div>
             {(m.secondary_muscles ?? []).length > 0 && (
               <div>
                 <dt className="text-sm font-semibold text-muted">{t.catalog.secondary}</dt>
-                <dd className="text-base">{(m.secondary_muscles ?? []).map(muscleName).join(", ")}</dd>
+                <dd className="text-base">{(m.secondary_muscles ?? []).map((m) => muscleName(t, m)).join(", ")}</dd>
               </div>
             )}
           </dl>

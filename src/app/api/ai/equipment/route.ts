@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { aiMode, aiModel } from "@/lib/ai/config";
 import { deletePhoto, isValidPhotoPath, loadPhoto } from "@/lib/ai/photo";
 import { hasQuota, recordUsage } from "@/lib/ai/quota";
+import { getLocale } from "@/i18n/server";
 import { AiRefusedError, mockRecognizeEquipment, recognizeEquipment } from "@/lib/ai/recognize";
 
 /**
@@ -35,12 +36,13 @@ export async function POST(request: NextRequest) {
     .order("slug");
   if (error || !catalog?.length) return NextResponse.json({ error: "catalog" }, { status: 500 });
 
+  const locale = await getLocale();
   try {
     let usage: { input_tokens: number; output_tokens: number } | null = null;
     const result =
       mode === "mock"
-        ? mockRecognizeEquipment(catalog)
-        : await recognizeEquipment(await loadPhoto(supabase, photoPath), catalog, (u) => (usage = u));
+        ? mockRecognizeEquipment(catalog, locale)
+        : await recognizeEquipment(await loadPhoto(supabase, photoPath), catalog, (u) => (usage = u), locale);
 
     await recordUsage({
       userId: user.id,

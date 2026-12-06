@@ -3,12 +3,17 @@ import { redirect } from "next/navigation";
 import { BackLink } from "@/components/ui";
 import { getActiveGym } from "@/lib/gyms";
 import { aiMode } from "@/lib/ai/config";
-import { t } from "@/i18n";
+import { machineName } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { AddEquipmentWizard } from "./wizard";
 
-export const metadata: Metadata = { title: t.equipment.addTitle };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.equipment.addTitle };
+}
 
 export default async function AddEquipmentPage() {
+  const t = await getT();
   const { supabase, gym } = await getActiveGym();
   if (!gym) redirect("/center/find");
 
@@ -31,7 +36,9 @@ export default async function AddEquipmentPage() {
       <AddEquipmentWizard
         gymId={gym.id}
         mode={aiMode()}
-        catalog={(catalog ?? []).map((m) => ({ ...m, primary_muscles: m.primary_muscles ?? [], is_multipurpose: !!m.is_multipurpose }))}
+        catalog={(catalog ?? [])
+          .map((m) => ({ ...m, name: machineName(t, m), primary_muscles: m.primary_muscles ?? [], is_multipurpose: !!m.is_multipurpose }))
+          .sort((a, b) => a.name.localeCompare(b.name, t.intl))}
         existing={existing ?? []}
       />
     </main>

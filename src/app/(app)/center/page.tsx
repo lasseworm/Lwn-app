@@ -4,20 +4,26 @@ import { redirect } from "next/navigation";
 import { ButtonLink, Card, SampleBadge, StatusBadge } from "@/components/ui";
 import { getActiveGym } from "@/lib/gyms";
 import { PHOTO_BUCKET } from "@/lib/ai/photo";
-import { muscleName, t } from "@/i18n";
+import { machineName, muscleName } from "@/i18n";
+import { getT } from "@/i18n/server";
+import { Dumbbell } from "lucide-react";
 
-export const metadata: Metadata = { title: t.gym.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.gym.title };
+}
 
 const CATEGORY_ORDER = ["machine", "multi", "free_weight", "accessory", "cardio"];
 
 export default async function CenterPage(props: PageProps<"/center">) {
+  const t = await getT();
   const { supabase, gym } = await getActiveGym();
   if (!gym) redirect("/center/find");
   const sp = await props.searchParams;
 
   const { data: equipment } = await supabase
     .from("gym_equipment")
-    .select("id, custom_name, status, photo_path, machine_types(name, category, primary_muscles, is_multipurpose)")
+    .select("id, custom_name, status, photo_path, machine_types(slug, name, category, primary_muscles, is_multipurpose)")
     .eq("gym_id", gym.id)
     .order("updated_at", { ascending: false });
 
@@ -103,13 +109,16 @@ export default async function CenterPage(props: PageProps<"/center">) {
                         // eslint-disable-next-line @next/next/no-img-element -- signerede URL'er udløber; next/image giver ingen gevinst her
                         <img src={thumb} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
                       ) : (
-                        <span aria-hidden className="h-12 w-12 shrink-0 rounded-xl bg-background" />
+                        // Intet foto endnu: ikon i stedet for en tom grå flade
+                        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent-text">
+                          <Dumbbell size={22} />
+                        </span>
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-base font-semibold">{mt?.name}</span>
+                        <span className="line-clamp-2 text-base font-semibold leading-snug">{mt ? machineName(t, mt) : ""}</span>
                         <span className="block truncate text-sm text-muted">
                           {e.custom_name ??
-                            (mt?.is_multipurpose ? t.catalog.multipurpose : (mt?.primary_muscles ?? []).map(muscleName).join(", "))}
+                            (mt?.is_multipurpose ? t.catalog.multipurpose : (mt?.primary_muscles ?? []).map((m) => muscleName(t, m)).join(", "))}
                         </span>
                       </span>
                       <StatusBadge status={e.status ?? "pending"} label={t.equipment.status[e.status ?? "pending"]} />

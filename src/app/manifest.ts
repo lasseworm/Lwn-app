@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
-import { t, locale } from "@/i18n";
+import { getLocale, getT } from "@/i18n/server";
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  // Den installerede app får sproget fra installationstidspunktet
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   return {
     name: `${t.app.name} – ${t.app.fullName}`,
     short_name: t.app.name,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tipOfTheDay, tipsDa } from "./tips";
+import { tipOfTheDay, tipsDa, tipsEn } from "./tips";
 
 describe("tipOfTheDay", () => {
   it("er det samme hele den danske kalenderdag", () => {
@@ -27,5 +27,13 @@ describe("tipOfTheDay", () => {
       expect(t.title.length).toBeGreaterThan(3);
       expect(t.text.length).toBeGreaterThan(20);
     }
+  });
+
+  it("alle tips findes også på engelsk", () => {
+    expect(tipsEn.map((t) => t.id)).toEqual(tipsDa.map((t) => t.id));
+    tipsEn.forEach((en, i) => {
+      expect(en.title).not.toBe(tipsDa[i].title);
+      expect(en.text).not.toBe(tipsDa[i].text);
+    });
   });
 });

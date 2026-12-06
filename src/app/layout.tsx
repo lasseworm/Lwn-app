@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Semi_Condensed, Inter } from "next/font/google";
 import { SerwistProvider } from "@serwist/turbopack/react";
-import { t, locale } from "@/i18n";
+import { getLocale, getT } from "@/i18n/server";
+import { I18nProvider } from "@/i18n/client";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -12,7 +13,9 @@ const heading = Barlow_Semi_Condensed({
   weight: ["600", "700", "800", "900"],
 });
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
   title: { default: `${t.app.name} – ${t.app.fullName}`, template: `%s · ${t.app.name}` },
   description: t.app.description,
   applicationName: t.app.name,
@@ -28,7 +31,8 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
-};
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -40,12 +44,13 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const locale = await getLocale();
   return (
     <html lang={locale} className={`${inter.variable} ${heading.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
         <SerwistProvider swUrl="/serwist/sw.js" disable={process.env.NODE_ENV === "development"}>
-          {children}
+          <I18nProvider locale={locale}>{children}</I18nProvider>
         </SerwistProvider>
       </body>
     </html>

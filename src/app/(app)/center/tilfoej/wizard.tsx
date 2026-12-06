@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Button, Card, inputClass } from "@/components/ui";
 import { uploadEquipmentPhoto as uploadPhoto } from "@/lib/equipment/upload-photo";
 import { validWeights } from "@/lib/equipment/weights";
-import { muscleName, t } from "@/i18n";
+import { muscleName } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { addEquipment, discardPhoto, pickExistingEquipment } from "../actions";
 
 type MachineType = {
@@ -40,7 +41,7 @@ const parseKg = (s: string) => {
   const v = Number(s.replace(",", ".").trim());
   return s.trim() && Number.isFinite(v) ? v : null;
 };
-const fmtKg = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 2 });
+const fmtKg = (intl: string, n: number) => n.toLocaleString(intl, { maximumFractionDigits: 2 });
 
 export function AddEquipmentWizard({
   gymId,
@@ -53,6 +54,7 @@ export function AddEquipmentWizard({
   catalog: MachineType[];
   existing: Existing[];
 }) {
+  const t = useT();
   const router = useRouter();
   const [step, setStep] = useState<Step>("photo");
   const [consent, setConsent] = useState(false);
@@ -247,7 +249,7 @@ export function AddEquipmentWizard({
 
   const filtered = catalog.filter((m) => {
     const q = filter.trim().toLowerCase();
-    return !q || m.name.toLowerCase().includes(q) || m.primary_muscles.some((k) => muscleName(k).toLowerCase().includes(q));
+    return !q || m.name.toLowerCase().includes(q) || m.primary_muscles.some((k) => muscleName(t, k).toLowerCase().includes(q));
   });
 
   const suggested = suggestion?.slug ? bySlug.get(suggestion.slug) : undefined;
@@ -256,7 +258,7 @@ export function AddEquipmentWizard({
 
   return (
     <div className="space-y-5">
-      <ol className="flex gap-2 text-sm font-semibold" aria-label="Trin">
+      <ol className="flex gap-2 text-sm font-semibold" aria-label={t.equipment.stepsLabel}>
         {[t.equipment.stepPhoto, t.equipment.stepType, t.equipment.stepWeights].map((label, i) => (
           <li
             key={label}
@@ -412,7 +414,7 @@ export function AddEquipmentWizard({
                               <span>
                                 <span className="block text-base font-semibold">{m.name}</span>
                                 <span className="block text-sm text-muted">
-                                  {m.is_multipurpose ? t.catalog.multipurpose : m.primary_muscles.map(muscleName).join(", ")}
+                                  {m.is_multipurpose ? t.catalog.multipurpose : m.primary_muscles.map((m) => muscleName(t, m)).join(", ")}
                                 </span>
                               </span>
                               <span aria-hidden className="text-muted">›</span>
@@ -528,7 +530,7 @@ export function AddEquipmentWizard({
                   value={stepKg}
                   onChange={(e) => setStepKg(e.target.value)}
                   className={`${inputClass} mt-3`}
-                  placeholder="Andet trin, fx 6"
+                  placeholder={t.equipment.otherStepPlaceholder}
                 />
               </fieldset>
 
@@ -553,7 +555,7 @@ export function AddEquipmentWizard({
                 <div>
                   <p className="text-sm font-semibold">{t.equipment.preview}</p>
                   <p className="mt-1 text-sm text-muted">
-                    {weightPreview.slice(0, 14).map(fmtKg).join(" · ")}
+                    {weightPreview.slice(0, 14).map((n) => fmtKg(t.intl, n)).join(" · ")}
                     {weightPreview.length > 14 ? " …" : ""} kg
                   </p>
                 </div>

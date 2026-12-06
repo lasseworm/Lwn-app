@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui";
 import { uploadEquipmentPhoto } from "@/lib/equipment/upload-photo";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { replaceEquipmentPhoto } from "../../actions";
 
 /** Foto af maskinen med "Skift billede" og "Drej billedet" (kun for den, der tilføjede maskinen). */
@@ -22,6 +22,7 @@ export function PhotoControls({
   alt: string;
   canChange: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);

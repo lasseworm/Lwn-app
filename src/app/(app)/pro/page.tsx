@@ -2,13 +2,18 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { BackLink, Button, Card } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { proVisibleFor } from "@/lib/pro-access";
 import { openPortal, startCheckout } from "./actions";
+import { Check } from "lucide-react";
 
-export const metadata: Metadata = { title: t.pro.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.pro.title };
+}
 
 export default async function ProPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const t = await getT();
   const supabase = await createClient();
   const {
     data: { user },
@@ -28,7 +33,7 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
   const limit = (plan: "free" | "pro", feature: string) =>
     limits?.find((l) => l.plan === plan && l.feature === feature)?.max_uses ?? 0;
   const until = sub?.current_period_end
-    ? new Date(sub.current_period_end).toLocaleDateString("da-DK", { day: "numeric", month: "long" })
+    ? new Date(sub.current_period_end).toLocaleDateString(t.intl, { day: "numeric", month: "long" })
     : null;
 
   return (
@@ -72,7 +77,10 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
           <p className="text-3xl font-black tracking-tight">{t.pro.price}</p>
           <ul className="mt-4 space-y-2 text-base">
             {t.pro.features.map((f) => (
-              <li key={f}>✓ {f}</li>
+              <li key={f} className="flex items-start gap-2">
+                <Check aria-hidden size={18} strokeWidth={3} className="mt-0.5 shrink-0 text-accent-text" />
+                {f}
+              </li>
             ))}
           </ul>
           <form action={startCheckout} className="mt-5">

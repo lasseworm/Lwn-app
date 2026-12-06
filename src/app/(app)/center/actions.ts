@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { cleanText, requireUser } from "@/lib/gyms";
 import { validateWeightSettings } from "@/lib/equipment/weights";
 import { deletePhoto, isValidPhotoPath } from "@/lib/ai/photo";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Gør % og _ bogstavelige i et ILIKE-mønster (eksakt, men ufølsom for store/små bogstaver). */
@@ -34,6 +34,7 @@ export async function selectGym(formData: FormData) {
 export type CreateGymState = { error?: string };
 
 export async function createGym(_prev: CreateGymState, formData: FormData): Promise<CreateGymState> {
+  const t = await getT();
   const name = cleanText(formData.get("name"));
   const city = cleanText(formData.get("city"));
   if (name.length < 2 || city.length < 2) return { error: t.gym.errors.nameCity };
@@ -89,6 +90,7 @@ export type ActionResult = { ok: true; id: string } | { ok: false; error: string
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
 
 export async function addEquipment(input: AddEquipmentInput): Promise<ActionResult> {
+  const t = await getT();
   if (!isUuid(input.gymId) || !isUuid(input.machineTypeId)) return { ok: false, error: t.equipment.errors.chooseType };
   const photoPath = input.photoPath && isValidPhotoPath(input.photoPath) && input.photoPath.startsWith(input.gymId + "/")
     ? input.photoPath
@@ -101,7 +103,7 @@ export async function addEquipment(input: AddEquipmentInput): Promise<ActionResu
     max_weight_kg: num(input.maxWeightKg),
   };
   const weightError = validateWeightSettings(weights);
-  if (weightError) return { ok: false, error: weightError };
+  if (weightError) return { ok: false, error: t.equipment.weightErrors[weightError] };
 
   const { supabase, user } = await requireUser();
   const { data, error } = await supabase
@@ -129,6 +131,7 @@ export async function addEquipment(input: AddEquipmentInput): Promise<ActionResu
 
 /** "Det er den samme maskine": brug den eksisterende, og genbrug evt. fotoet, hvis den mangler et. */
 export async function pickExistingEquipment(existingId: string, photoPath: string | null): Promise<ActionResult> {
+  const t = await getT();
   if (!isUuid(existingId)) return { ok: false, error: t.equipment.errors.generic };
   const { supabase } = await requireUser();
   const { data: existing } = await supabase
@@ -224,12 +227,13 @@ function readWeightForm(formData: FormData) {
 export type FormState = { error?: string; saved?: boolean };
 
 export async function updateEquipment(_prev: FormState, formData: FormData): Promise<FormState> {
+  const t = await getT();
   const id = formData.get("id");
   if (!isUuid(id)) return { error: t.equipment.errors.generic };
   const weights = readWeightForm(formData);
-  if (Object.values(weights).some((v) => Number.isNaN(v))) return { error: "Skriv tal, fx 7 eller 3,5." };
+  if (Object.values(weights).some((v) => Number.isNaN(v))) return { error: t.equipment.weightErrors.notNumber };
   const weightError = validateWeightSettings(weights);
-  if (weightError) return { error: weightError };
+  if (weightError) return { error: t.equipment.weightErrors[weightError] };
 
   const { supabase } = await requireUser();
   const { error } = await supabase

@@ -3,10 +3,11 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { Turnstile, TURNSTILE_SITE_KEY, type TurnstileHandle } from "@/components/turnstile";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { sendMagicLink, signInWithGoogle, type LoginState } from "./actions";
 
 export function LoginForm({ next }: { next: string }) {
+  const t = useT();
   const [state, formAction, pending] = useActionState<LoginState, FormData>(sendMagicLink, {
     status: "idle",
   });

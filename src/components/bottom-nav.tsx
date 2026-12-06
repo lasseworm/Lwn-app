@@ -3,22 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ClipboardList, Dumbbell, House, TrendingUp, UserRound } from "lucide-react";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 
 // Maskinkatalog og Tips nås fra Hjem og Profil
-const items = [
-  { href: "/hjem", label: t.nav.home, icon: House },
-  { href: "/program", label: t.nav.program, icon: ClipboardList },
-  { href: "/fremgang", label: t.nav.progress, icon: TrendingUp },
-  { href: "/center", label: t.nav.center, icon: Dumbbell },
-  { href: "/profil", label: t.nav.profile, icon: UserRound },
+const ITEMS = [
+  { href: "/hjem", key: "home", icon: House },
+  { href: "/program", key: "program", icon: ClipboardList },
+  { href: "/fremgang", key: "progress", icon: TrendingUp },
+  { href: "/center", key: "center", icon: Dumbbell },
+  { href: "/profil", key: "profile", icon: UserRound },
 ] as const;
 
 export function BottomNav() {
+  const t = useT();
   const pathname = usePathname();
+  const items = ITEMS.map((i) => ({ ...i, label: t.nav[i.key] }));
   return (
     <nav
-      aria-label="Hovedmenu"
+      aria-label={t.nav.mainMenu}
       className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <ul className="mx-auto flex max-w-md">

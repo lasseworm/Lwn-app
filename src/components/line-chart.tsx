@@ -1,15 +1,18 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { useT } from "@/i18n/client";
 
 export type ChartPoint = { date: string; value: number; label: string };
 
 const W = 340;
 const H = 190;
-const PAD = { top: 14, right: 52, bottom: 26, left: 34 };
+// Tekststørrelser er i viewBox-enheder; grafen skaleres til ca. 310 px på en telefon,
+// så 13 enheder bliver ca. 12 px (mindste læsbare størrelse).
+const PAD = { top: 14, right: 62, bottom: 30, left: 40 };
 
-const fmtNum = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 1 });
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("da-DK", { day: "numeric", month: "short" });
+const fmtNum = (intl: string, n: number) => n.toLocaleString(intl, { maximumFractionDigits: 1 });
+const fmtDate = (intl: string, iso: string) => new Date(iso).toLocaleDateString(intl, { day: "numeric", month: "short" });
 
 /** Pæne aksetal: 3–5 runde trin, der dækker [min, max] */
 function niceTicks(min: number, max: number): number[] {
@@ -32,6 +35,7 @@ function niceTicks(min: number, max: number): number[] {
  * Interaktion: sigtekorn + værdi ved pointer eller piletaster; tabelvisning følger under grafen.
  */
 export function LineChart({ points, unit, title }: { points: ChartPoint[]; unit: string; title: string }) {
+  const t = useT();
   const [active, setActive] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const gradientId = useId();
@@ -73,7 +77,7 @@ export function LineChart({ points, unit, title }: { points: ChartPoint[]; unit:
         viewBox={`0 0 ${W} ${H}`}
         className="h-auto w-full touch-pan-y select-none overflow-visible outline-none focus-visible:outline-2"
         role="img"
-        aria-label={`${title}: fra ${fmtNum(points[0].value)} ${unit} (${fmtDate(points[0].date)}) til ${fmtNum(last.value)} ${unit} (${fmtDate(last.date)}). Brug piletasterne for at se hvert punkt.`}
+        aria-label={t.progress.chartAria(title, `${fmtNum(t.intl, points[0].value)} ${unit}`, fmtDate(t.intl, points[0].date), `${fmtNum(t.intl, last.value)} ${unit}`, fmtDate(t.intl, last.date))}
         tabIndex={0}
         onPointerMove={(e) => nearest(e.clientX)}
         onPointerDown={(e) => nearest(e.clientX)}
@@ -98,16 +102,16 @@ export function LineChart({ points, unit, title }: { points: ChartPoint[]; unit:
         {ticks.map((tv) => (
           <g key={tv}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(tv)} y2={y(tv)} stroke="var(--border)" strokeWidth={1} />
-            <text x={PAD.left - 6} y={y(tv)} textAnchor="end" dominantBaseline="middle" className="fill-muted text-[10px] tabular-nums">
-              {fmtNum(tv)}
+            <text x={PAD.left - 6} y={y(tv)} textAnchor="end" dominantBaseline="middle" className="fill-muted text-[13px] tabular-nums">
+              {fmtNum(t.intl, tv)}
             </text>
           </g>
         ))}
-        <text x={PAD.left} y={H - 6} className="fill-muted text-[10px]">
-          {fmtDate(points[0].date)}
+        <text x={PAD.left} y={H - 6} className="fill-muted text-[13px]">
+          {fmtDate(t.intl, points[0].date)}
         </text>
-        <text x={W - PAD.right} y={H - 6} textAnchor="end" className="fill-muted text-[10px]">
-          {fmtDate(last.date)}
+        <text x={W - PAD.right} y={H - 6} textAnchor="end" className="fill-muted text-[13px]">
+          {fmtDate(t.intl, last.date)}
         </text>
 
         <path d={area} fill={`url(#${gradientId})`} />
@@ -115,8 +119,8 @@ export function LineChart({ points, unit, title }: { points: ChartPoint[]; unit:
 
         {/* Slutpunkt med ring i fladens farve + direkte etiket (tekstfarve, ikke seriefarve) */}
         <circle cx={x(last.date)} cy={y(last.value)} r={4} fill="var(--chart-line)" stroke="var(--surface)" strokeWidth={2} />
-        <text x={x(last.date) + 8} y={y(last.value)} dominantBaseline="middle" className="fill-foreground text-[11px] font-semibold">
-          {fmtNum(last.value)} {unit}
+        <text x={x(last.date) + 8} y={y(last.value)} dominantBaseline="middle" className="fill-foreground text-sm font-semibold">
+          {fmtNum(t.intl, last.value)} {unit}
         </text>
 
         {a && (
@@ -134,7 +138,7 @@ export function LineChart({ points, unit, title }: { points: ChartPoint[]; unit:
           style={{ left: `${(ax / W) * 100}%`, transform: ax > W / 2 ? "translateX(-105%)" : "translateX(5%)" }}
         >
           <span className="block font-bold">{a.label}</span>
-          <span className="block text-xs text-muted">{fmtDate(a.date)}</span>
+          <span className="block text-xs text-muted">{fmtDate(t.intl, a.date)}</span>
         </div>
       )}
     </figure>

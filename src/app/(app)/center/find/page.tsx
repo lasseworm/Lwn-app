@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { BackLink, Button, Card, SampleBadge, inputClass } from "@/components/ui";
 import { requireUser, sanitizeSearch } from "@/lib/gyms";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { selectGym } from "../actions";
 import { CreateGymForm } from "./create-gym-form";
 
-export const metadata: Metadata = { title: t.gym.findTitle };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.gym.findTitle };
+}
 
 type GymRow = { id: string; name: string; city: string; is_sample: boolean | null };
 
-function GymList({ gyms, activeId }: { gyms: GymRow[]; activeId: string | null }) {
+async function GymList({ gyms, activeId }: { gyms: GymRow[]; activeId: string | null }) {
+  const t = await getT();
   return (
     <Card className="p-0">
       <ul className="divide-y divide-border">
@@ -40,6 +44,7 @@ function GymList({ gyms, activeId }: { gyms: GymRow[]; activeId: string | null }
 }
 
 export default async function FindGymPage(props: PageProps<"/center/find">) {
+  const t = await getT();
   const sp = await props.searchParams;
   const rawQ = typeof sp.q === "string" ? sp.q : "";
   const q = sanitizeSearch(rawQ);

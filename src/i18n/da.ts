@@ -1,9 +1,32 @@
+import type { CatalogContent } from "@/content/catalog-en";
+
 /** Danske tekster. Nye sprog tilføjes som en fil med samme form (se ./index.ts). */
 export const da = {
+  /** Sprogkode til tal og datoer (toLocaleString m.fl.) */
+  intl: "da-DK",
+  /** "bryst, ryg og ben" */
+  list: (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} og ${items[items.length - 1]}`),
+  /** "tirsdag kl. 18.00" i dansk tid (serveren kører i UTC) */
+  restWhen: (d: Date) =>
+    d.toLocaleString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "long", hour: "2-digit", minute: "2-digit" }).replace(" ", " kl. "),
+  /** Katalogets navne og vejledninger. Dansk ligger i databasen, så her er intet at oversætte. */
+  catalogContent: { machines: {}, exercises: {} } as CatalogContent,
+  /** Navnet på en programdag. Navnene gemmes på dansk ("Overkrop A", "Fuld krop B"). */
+  dayName: (stored: string) => stored,
+  language: {
+    title: "Sprog",
+    hint: "Vælg sproget i appen.",
+    da: "Dansk",
+    en: "English",
+    /** Kort link til at skifte, vist på forside og login (på det ANDET sprog) */
+    switchTo: "English",
+  },
+  globalError: { title: "Noget gik galt", text: "Fejlen er registreret. Prøv igen om lidt.", retry: "Prøv igen" },
   app: {
     name: "LWN",
+    // Sloganet er engelsk på alle sprog (en del af logoet)
     fullName: "Learn. Workout. Never Quit.",
-    tagline: "Your Gym. Your Equipment. Your Progress.",
+    tagline: "Dit center. Dit udstyr. Din fremgang.",
     description:
       "Træningsprogram bygget på de maskiner, der faktisk står i dit center – med automatisk progression.",
   },
@@ -17,19 +40,19 @@ export const da = {
     features: [
       {
         key: "learn",
-        title: "LEARN",
+        title: "LÆR",
         text: "Lær øvelser, maskiner og korrekt teknik.",
         benefit: "Vejledning til hver maskine",
       },
       {
         key: "start",
-        title: "GET STARTED",
+        title: "KOM I GANG",
         text: "Få et program, der passer til udstyret i dit eget center.",
         benefit: "Bygget på udstyret i dit eget center",
       },
       {
         key: "progress",
-        title: "KEEP PROGRESSING",
+        title: "BLIV BEDRE",
         text: "Følg din udvikling.",
         benefit: "Automatisk progression – gratis",
       },
@@ -71,6 +94,7 @@ export const da = {
     catalog: "Maskiner",
     center: "Center",
     tips: "Tips",
+    mainMenu: "Hovedmenu",
     profile: "Profil",
   },
   home: {
@@ -263,10 +287,23 @@ export const da = {
       chooseType: "Vælg en maskintype.",
       generic: "Noget gik galt. Prøv igen.",
     },
+    weightErrors: {
+      step: "Vægttrin skal være mellem 0 og 50 kg.",
+      extra: "Mellempladen skal være mindre end vægttrinnet.",
+      min: "Laveste vægt skal være mellem 0 og 500 kg.",
+      max: "Højeste vægt skal være mellem 0 og 1000 kg.",
+      order: "Højeste vægt skal være større end laveste vægt.",
+      notNumber: "Skriv tal, fx 7 eller 3,5.",
+    },
+    stepsLabel: "Trin",
+    otherStepPlaceholder: "Andet trin, fx 6",
+    stepSummary: (step: string, extra: string | null) => `${step} kg-trin${extra ? ` + mellemplade ${extra} kg` : ""}`,
   },
   onboarding: {
     title: "Lad os lære dig at kende",
     intro: "Tre korte spørgsmål, så programmet passer til dig. Du kan altid ændre svarene.",
+    sessionsOption: (n: number) => `${n} pas`,
+    perWeek: (n: number) => `${n} pas/uge`,
     experienceQ: "Hvor erfaren er du med styrketræning?",
     experience: {
       beginner: { label: "Helt ny", hint: "Jeg har ikke trænet med maskiner før" },
@@ -408,6 +445,11 @@ export const da = {
     remember: "Husk mit valg til fremtidige pas",
     useThis: "Brug denne",
     skipExercise: "Spring øvelsen over",
+    title: "Træning",
+    exercisesNav: "Øvelser",
+    lighter: "Lettere",
+    heavier: "Tungere",
+    setsDone: (n: number) => `${n} sæt`,
     summaryTitle: "Godt gået!",
     summaryIntro: (n: number) => `Du gennemførte ${n} sæt.`,
     nextTime: "Næste gang",
@@ -472,12 +514,68 @@ export const da = {
     weight: "Vægt",
     reps: "Reps",
     tooFew: "Graf vises efter to pas med øvelsen.",
+    periodLabel: "Periode",
+    chartAria: (title: string, from: string, fromDate: string, to: string, toDate: string) =>
+      `${title}: fra ${from} (${fromDate}) til ${to} (${toDate}). Brug piletasterne for at se hvert punkt.`,
     empty: "Gennemfør dit første pas for at se din fremgang her.",
+  },
+  achievements: {
+    title: "Milepæle",
+    next: "Næste milepæl",
+    reachedCount: (n: number, total: number) => `${n} af ${total} nået`,
+    name: (kind: string, target: number) =>
+      kind === "sessions"
+        ? target === 1
+          ? "Første pas"
+          : `${target} pas`
+        : kind === "records"
+          ? target === 1
+            ? "Første rekord"
+            : `${target} rekorder`
+          : kind === "volume"
+            ? `${(target / 1000).toLocaleString("da-DK")} ton løftet`
+            : `${target} uger i træk`,
+    how: (kind: string, target: number) =>
+      kind === "sessions"
+        ? target === 1
+          ? "Gennemfør dit første pas."
+          : `Gennemfør ${target} pas i alt.`
+        : kind === "records"
+          ? target === 1
+            ? "Løft mere end sidst på en øvelse: tungere, eller flere gentagelser med samme vægt."
+            : `Slå dine egne rekorder ${target} gange.`
+          : kind === "volume"
+            ? `Løft ${(target / 1000).toLocaleString("da-DK")} ton i alt (vægt × gentagelser).`
+            : `Træn mindst én gang om ugen i ${target} uger i træk.`,
+    progress: (kind: string, current: number, target: number) => {
+      const n = (v: number) => v.toLocaleString("da-DK", { maximumFractionDigits: 1 });
+      if (kind === "volume") return `${n(current / 1000)} af ${n(target / 1000)} ton`;
+      const unit = kind === "sessions" ? "pas" : kind === "records" ? (target === 1 ? "rekord" : "rekorder") : "uger";
+      return `${n(current)} af ${n(target)} ${unit}`;
+    },
+    reachedOn: (date: string) => `Nået ${date}`,
+    notYet: "Ikke nået endnu",
+    streak: "Uger i træk",
+    streakBest: (n: number) => `Bedste: ${n}`,
+    records: "Rekorder slået",
+    sinceStart: "Siden du startede",
+    sinceStartHint: "Dit tungeste sæt første gang mod dit bedste nu.",
+    sinceStartEmpty: "Når du løfter mere end første gang, kan du se forskellen her.",
+    newRecord: "Ny rekord!",
+    recordsToday: (n: number) => (n === 1 ? "Du slog en af dine rekorder i dag." : `Du slog ${n} af dine rekorder i dag.`),
+    previous: (text: string) => `Før: ${text}`,
+    newMilestone: "Ny milepæl",
+    baseline: "Første gang med en øvelse gemmes som dit udgangspunkt. Næste gang kan du slå det.",
+    emptyTitle: "Din fremgang starter her",
+    emptyText: "Efter hvert pas kan du se dine rekorder, hvor meget stærkere du er blevet, og hvilke milepæle du har nået.",
+    startFirst: "Start dit første pas",
+    homeEmpty: "Dine tal dukker op efter første pas.",
   },
   tips: {
     title: "Tips & tricks",
     intro: "Korte råd til at træne sikkert og få mere ud af hvert pas.",
     tipOfDay: "Dagens tip",
+    topicsLabel: "Emner",
     seeAll: "Se alle tips",
     note: "Generel træningsvejledning – ikke medicinsk rådgivning.",
   },
@@ -501,6 +599,7 @@ export const da = {
     deleteTitle: "Slet min konto",
     deleteText:
       "Sletter din profil, dine programmer, al din træningshistorik, progression, præferencer og feedback permanent. Centre og udstyr, du har tilføjet, bliver i den fælles database uden dit navn.",
+    deleteWord: "SLET",
     deleteConfirmLabel: "Skriv SLET for at bekræfte",
     deleteButton: "Slet min konto permanent",
     deleteWrongWord: "Skriv SLET med store bogstaver for at bekræfte.",
