@@ -5,7 +5,7 @@ import logoDarkText from "../../public/brand/lwn-logo-dark-text.png";
 import type { ComponentProps, ReactNode } from "react";
 
 const base =
-  "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-semibold transition active:scale-[0.99] disabled:opacity-60";
+  "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-semibold transition active:scale-[0.99] disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100";
 
 const variants = {
   primary: "bg-accent text-accent-foreground hover:brightness-105",

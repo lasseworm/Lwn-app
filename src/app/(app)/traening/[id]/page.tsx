@@ -7,6 +7,10 @@ import { loadCatalog, loadGymEquipment, loadPreferences } from "@/lib/training/d
 import { loadTypeFor } from "@/lib/training/generator";
 import { repStepFor, type ProgressState } from "@/lib/training/progression";
 import { t } from "@/i18n";
+import { Trophy } from "lucide-react";
+import { MilestoneBadge, NextMilestoneCard } from "@/components/achievements";
+import { computeAchievements, nextMilestone, workoutHighlights } from "@/lib/training/achievements";
+import { loadHistory } from "@/lib/training/history";
 import { WorkoutSession, type SessionItem, type AltOption, type LoggedSet } from "./workout-session";
 
 export const metadata: Metadata = { title: "Træning" };
@@ -26,7 +30,8 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
     .maybeSingle();
   if (!workout) notFound();
 
-  if (workout.finished_at) return <Summary workoutId={workout.id} title={workout.program_days?.name ?? ""} />;
+  if (workout.finished_at)
+    return <Summary workout={{ id: workout.id, finished_at: workout.finished_at }} title={workout.program_days?.name ?? ""} />;
 
   const [catalog, equipment, preferences, { data: planRows }, { data: progressRows }, { data: logged }, { data: profile }] =
     await Promise.all([
@@ -148,8 +153,18 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   );
 }
 
-async function Summary({ workoutId, title }: { workoutId: string; title: string }) {
+async function Summary({ workout, title }: { workout: { id: string; finished_at: string }; title: string }) {
+  const workoutId = workout.id;
   const { supabase, user } = await requireUser();
+  const history = await loadHistory(supabase, user.id);
+  const ach = computeAchievements(history.workouts, history.sets, new Date());
+  const highlights = workoutHighlights(ach, workout);
+  const next = nextMilestone(ach);
+  // Øvelser, man laver for første gang i dag: de bliver udgangspunkt, ikke rekorder
+  const earlier = new Set(history.workouts.filter((w) => w.finished_at < workout.finished_at).map((w) => w.id));
+  const doneBefore = new Set(history.sets.filter((s) => earlier.has(s.workout_id)).map((s) => s.exercise_id));
+  const firstTimers = new Set(history.sets.filter((s) => s.workout_id === workoutId && s.completed && !doneBefore.has(s.exercise_id)).map((s) => s.exercise_id));
+  const setText = (x: { weight: number | null; reps: number }) => (x.weight ? `${fmtKg(x.weight)} kg × ${x.reps}` : `${x.reps} reps`);
   const { data: sets } = await supabase
     .from("workout_sets")
     .select("exercise_id, equipment_id, completed, is_warmup, pain_reported, exercises(name)")
@@ -180,6 +195,43 @@ async function Summary({ workoutId, title }: { workoutId: string; title: string 
         </h1>
         <p className="mt-2 text-base text-muted">{t.workout.summaryIntro(done.length)}</p>
       </header>
+
+      {/* Rekorder slået i dag */}
+      {highlights.records.length > 0 && (
+        <section className="rounded-2xl bg-hero p-5 text-white motion-safe:animate-pop">
+          <h2 className="flex items-center gap-2 font-heading text-2xl font-bold">
+            <Trophy aria-hidden size={26} className="text-accent" />
+            {t.achievements.newRecord}
+          </h2>
+          <p className="mt-1 text-base text-hero-soft">{t.achievements.recordsToday(highlights.records.length)}</p>
+          <ul className="mt-4 space-y-3">
+            {highlights.records.map((r) => (
+              <li key={r.exercise_id} className="rounded-xl bg-white/10 px-4 py-3">
+                <span className="block text-base font-semibold">{history.names.get(r.exercise_id)}</span>
+                <span className="block text-lg font-bold text-accent tabular-nums">{setText(r)}</span>
+                <span className="block text-sm text-hero-muted">{t.achievements.previous(setText(r.previous))}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Nye milepæle i dag */}
+      {highlights.milestones.length > 0 && (
+        <section aria-labelledby="new-milestones" className="rounded-2xl border border-accent/50 bg-accent/10 p-5">
+          <h2 id="new-milestones" className="text-lg font-bold">
+            {t.achievements.newMilestone}
+          </h2>
+          <ul className="mt-4 grid grid-cols-3 gap-3">
+            {highlights.milestones.map((m) => (
+              <MilestoneBadge key={`${m.kind}-${m.target}`} milestone={m} fresh />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {next && <NextMilestoneCard next={next} />}
+      {firstTimers.size > 0 && <p className="text-sm text-muted">{t.achievements.baseline}</p>}
       <Card className="p-0">
         <ul className="divide-y divide-border">
           {[...groups.values()].map((g) => {

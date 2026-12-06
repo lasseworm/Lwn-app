@@ -6,7 +6,9 @@ export type ChartPoint = { date: string; value: number; label: string };
 
 const W = 340;
 const H = 190;
-const PAD = { top: 14, right: 52, bottom: 26, left: 34 };
+// Tekststørrelser er i viewBox-enheder; grafen skaleres til ca. 310 px på en telefon,
+// så 13 enheder bliver ca. 12 px (mindste læsbare størrelse).
+const PAD = { top: 14, right: 62, bottom: 30, left: 40 };
 
 const fmtNum = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 1 });
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("da-DK", { day: "numeric", month: "short" });
@@ -98,15 +100,15 @@ export function LineChart({ points, unit, title }: { points: ChartPoint[]; unit:
         {ticks.map((tv) => (
           <g key={tv}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(tv)} y2={y(tv)} stroke="var(--border)" strokeWidth={1} />
-            <text x={PAD.left - 6} y={y(tv)} textAnchor="end" dominantBaseline="middle" className="fill-muted text-[10px] tabular-nums">
+            <text x={PAD.left - 6} y={y(tv)} textAnchor="end" dominantBaseline="middle" className="fill-muted text-[13px] tabular-nums">
               {fmtNum(tv)}
             </text>
           </g>
         ))}
-        <text x={PAD.left} y={H - 6} className="fill-muted text-[10px]">
+        <text x={PAD.left} y={H - 6} className="fill-muted text-[13px]">
           {fmtDate(points[0].date)}
         </text>
-        <text x={W - PAD.right} y={H - 6} textAnchor="end" className="fill-muted text-[10px]">
+        <text x={W - PAD.right} y={H - 6} textAnchor="end" className="fill-muted text-[13px]">
           {fmtDate(last.date)}
         </text>
 
@@ -115,7 +117,7 @@ export function LineChart({ points, unit, title }: { points: ChartPoint[]; unit:
 
         {/* Slutpunkt med ring i fladens farve + direkte etiket (tekstfarve, ikke seriefarve) */}
         <circle cx={x(last.date)} cy={y(last.value)} r={4} fill="var(--chart-line)" stroke="var(--surface)" strokeWidth={2} />
-        <text x={x(last.date) + 8} y={y(last.value)} dominantBaseline="middle" className="fill-foreground text-[11px] font-semibold">
+        <text x={x(last.date) + 8} y={y(last.value)} dominantBaseline="middle" className="fill-foreground text-sm font-semibold">
           {fmtNum(last.value)} {unit}
         </text>
 

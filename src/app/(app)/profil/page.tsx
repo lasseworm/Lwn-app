@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui";
 import { requireUser } from "@/lib/gyms";
 import { proVisibleFor } from "@/lib/pro-access";
@@ -42,8 +42,9 @@ export default async function ProfilePage(props: PageProps<"/profil">) {
       <section className="space-y-3">
         <h2 className="text-xl font-bold">{t.profile.details}</h2>
         {sp.gemt === "1" && (
-          <p role="status" className="rounded-2xl border border-accent/50 bg-accent/10 p-3 text-sm">
-            ✓ {t.profile.saved}
+          <p role="status" className="flex items-start gap-2 rounded-2xl border border-accent/50 bg-accent/10 p-3 text-sm">
+            <Check aria-hidden size={18} strokeWidth={3} className="mt-0.5 shrink-0 text-accent-text" />
+            {t.profile.saved}
           </p>
         )}
         <details className="rounded-2xl border border-border bg-surface p-4">

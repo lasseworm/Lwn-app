@@ -157,7 +157,7 @@ export default async function ProgramPage(props: PageProps<"/program">) {
                     {pe.exercises?.machine_types?.slug && (
                       <Link
                         href={`/katalog/${pe.exercises.machine_types.slug}`}
-                        className="shrink-0 text-sm font-semibold text-muted underline underline-offset-2"
+                        className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-muted underline underline-offset-2"
                       >
                         {t.workout.instructions}
                       </Link>

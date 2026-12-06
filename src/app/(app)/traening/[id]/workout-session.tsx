@@ -381,7 +381,7 @@ export function WorkoutSession({
       {/* -------------------------------------------------------------- Oversigt */}
       <header>
         <p className="text-sm font-semibold uppercase tracking-widest text-muted">{title}</p>
-        <nav aria-label="Øvelser" className="mt-3 flex gap-1.5">
+        <nav aria-label="Øvelser" className="-my-2 mt-1 flex gap-1.5">
           {state.map((s, i) => {
             const allDone = s.rows.filter((r) => !r.warmup).every((r) => r.done);
             return (
@@ -391,14 +391,20 @@ export function WorkoutSession({
                 onClick={() => go(i)}
                 aria-label={`${i + 1}. ${s.option.name}`}
                 aria-current={i === index ? "step" : undefined}
-                className={`h-2.5 flex-1 rounded-full ${
-                  i === index ? "bg-foreground" : s.status !== "active" ? "bg-border" : allDone ? "bg-accent" : "bg-border/70 ring-1 ring-border"
-                }`}
-              />
+                className="flex min-h-11 flex-1 items-center"
+              >
+                {/* Tynd streg, men hele 44 px høje felt kan trykkes */}
+                <span
+                  aria-hidden
+                  className={`block h-2.5 w-full rounded-full ${
+                    i === index ? "bg-foreground" : s.status !== "active" ? "bg-border" : allDone ? "bg-accent" : "bg-border/70 ring-1 ring-border"
+                  }`}
+                />
+              </button>
             );
           })}
         </nav>
-        <p className="mt-2 text-sm text-muted">{t.workout.exerciseOf(index + 1, state.length)}</p>
+        <p className="text-sm text-muted">{t.workout.exerciseOf(index + 1, state.length)}</p>
       </header>
 
       {notice && (
@@ -414,7 +420,7 @@ export function WorkoutSession({
             <h1 className="text-3xl font-black leading-tight tracking-tight">{opt.name}</h1>
             <p className="mt-1 text-sm text-muted">
               {opt.primaryMuscles.map(muscleName).join(", ")} ·{" "}
-              <Link href={`/katalog/${opt.machineTypeSlug}`} className="font-semibold underline underline-offset-2">
+              <Link href={`/katalog/${opt.machineTypeSlug}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">
                 {t.workout.instructions}
               </Link>
             </p>
@@ -477,7 +483,22 @@ export function WorkoutSession({
                   const label = r.warmup ? t.workout.warmup : t.workout.set(setNumberOf(ri));
                   return (
                     <li key={ri} className={`rounded-2xl border p-2 ${r.done ? "border-accent/50 bg-accent/10" : "border-border"}`}>
-                      <span className="mb-1 block px-1 text-xs font-semibold text-muted">{label}</span>
+                      <div className="mb-2 flex items-center gap-2 pl-1">
+                        <span className="flex-1 text-sm font-semibold text-muted">{label}</span>
+                        {timed && !r.done && <HoldTimer key={`${cur.key}-${ri}-${r.reps}`} seconds={r.reps} />}
+                        <button
+                          type="button"
+                          onClick={() => void toggleRow(ri)}
+                          disabled={r.busy}
+                          aria-pressed={r.done}
+                          aria-label={r.done ? `${t.workout.undo}: ${label}` : `${t.workout.done}: ${label}`}
+                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none ${
+                            r.done ? "border-accent bg-accent text-accent-foreground" : "border-border"
+                          } disabled:opacity-50`}
+                        >
+                          <Check aria-hidden size={24} strokeWidth={3} />
+                        </button>
+                      </div>
                       <div className="flex items-center gap-2">
                         {showWeight && (
                           <Stepper
@@ -493,19 +514,6 @@ export function WorkoutSession({
                           onMinus={() => changeRow(ri, { reps: Math.max(0, r.reps - repStep) })}
                           onPlus={() => changeRow(ri, { reps: Math.min(timed ? 300 : 100, r.reps + repStep) })}
                         />
-                        {timed && !r.done && <HoldTimer key={`${cur.key}-${ri}-${r.reps}`} seconds={r.reps} />}
-                        <button
-                          type="button"
-                          onClick={() => void toggleRow(ri)}
-                          disabled={r.busy}
-                          aria-pressed={r.done}
-                          aria-label={r.done ? `${t.workout.undo}: ${label}` : `${t.workout.done}: ${label}`}
-                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${
-                            r.done ? "border-accent bg-accent text-accent-foreground" : "border-border"
-                          } disabled:opacity-50`}
-                        >
-                          <Check aria-hidden size={24} strokeWidth={3} />
-                        </button>
                       </div>
                     </li>
                   );
@@ -525,8 +533,9 @@ export function WorkoutSession({
               </SmallButton>
             </div>
             {hold && (
-              <p role="status" className="text-sm text-muted">
-                ✓ {t.workout.progressionDidNotWorkOn}
+              <p role="status" className="flex items-center gap-1.5 text-sm text-muted">
+                <Check aria-hidden size={16} strokeWidth={3} className="shrink-0" />
+                {t.workout.progressionDidNotWorkOn}
               </p>
             )}
           </>
@@ -675,14 +684,14 @@ function HoldTimer({ seconds }: { seconds: number }) {
 function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
   return (
     <div className="flex min-w-0 flex-1 items-center">
-      <button type="button" onClick={onMinus} aria-label={`${label} minus`} className="flex h-12 w-9 shrink-0 items-center justify-center rounded-l-xl bg-background">
+      <button type="button" onClick={onMinus} aria-label={`${label} minus`} className="flex h-12 w-11 shrink-0 items-center justify-center rounded-l-xl bg-background">
         <Minus aria-hidden size={18} />
       </button>
       <span className="flex h-12 min-w-0 flex-1 flex-col items-center justify-center bg-background leading-none">
         <span className="text-lg font-bold tabular-nums">{value}</span>
-        <span className="text-[10px] font-semibold uppercase text-muted">{label}</span>
+        <span className="text-xs font-semibold uppercase text-muted">{label}</span>
       </span>
-      <button type="button" onClick={onPlus} aria-label={`${label} plus`} className="flex h-12 w-9 shrink-0 items-center justify-center rounded-r-xl bg-background">
+      <button type="button" onClick={onPlus} aria-label={`${label} plus`} className="flex h-12 w-11 shrink-0 items-center justify-center rounded-r-xl bg-background">
         <Plus aria-hidden size={18} />
       </button>
     </div>

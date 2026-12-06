@@ -5,6 +5,7 @@ import { ButtonLink, Card, SampleBadge, StatusBadge } from "@/components/ui";
 import { getActiveGym } from "@/lib/gyms";
 import { PHOTO_BUCKET } from "@/lib/ai/photo";
 import { muscleName, t } from "@/i18n";
+import { Dumbbell } from "lucide-react";
 
 export const metadata: Metadata = { title: t.gym.title };
 
@@ -103,10 +104,13 @@ export default async function CenterPage(props: PageProps<"/center">) {
                         // eslint-disable-next-line @next/next/no-img-element -- signerede URL'er udløber; next/image giver ingen gevinst her
                         <img src={thumb} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
                       ) : (
-                        <span aria-hidden className="h-12 w-12 shrink-0 rounded-xl bg-background" />
+                        // Intet foto endnu: ikon i stedet for en tom grå flade
+                        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent-text">
+                          <Dumbbell size={22} />
+                        </span>
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-base font-semibold">{mt?.name}</span>
+                        <span className="line-clamp-2 text-base font-semibold leading-snug">{mt?.name}</span>
                         <span className="block truncate text-sm text-muted">
                           {e.custom_name ??
                             (mt?.is_multipurpose ? t.catalog.multipurpose : (mt?.primary_muscles ?? []).map(muscleName).join(", "))}

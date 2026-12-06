@@ -11,6 +11,7 @@ import { EditWeightsForm } from "./edit-weights-form";
 import { PhotoControls } from "./photo-controls";
 import { ExerciseIllustration } from "@/components/exercise-illustration";
 import { ConfirmSubmit } from "@/components/confirm-submit";
+import { Check } from "lucide-react";
 
 export const metadata: Metadata = { title: t.gym.title };
 
@@ -65,8 +66,9 @@ export default async function EquipmentPage(props: PageProps<"/center/udstyr/[id
       <BackLink href="/center" label={e.gyms?.name ?? t.gym.title} />
 
       {justAdded && (
-        <p role="status" className="rounded-2xl border border-accent/50 bg-accent/15 p-4 text-sm">
-          ✓ {t.equipment.savedPending}
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-accent/50 bg-accent/15 p-4 text-sm">
+          <Check aria-hidden size={18} strokeWidth={3} className="mt-0.5 shrink-0 text-accent-text" />
+          {t.equipment.savedPending}
         </p>
       )}
 

@@ -20,7 +20,7 @@ export default function WelcomePage() {
   return (
     <div className="flex flex-1 flex-col">
       {/* ------------------------------------------------------------ Hero (mørk i både lys og mørk tilstand) */}
-      <section className="relative isolate overflow-hidden bg-[#111214] text-white">
+      <section className="relative isolate overflow-hidden bg-hero text-white">
         {hasHeroImage ? (
           <>
             <Image
@@ -35,7 +35,7 @@ export default function WelcomePage() {
             {/* Mørk toning, så teksten altid kan læses oven på billedet */}
             <div
               aria-hidden
-              className="absolute inset-0 -z-10 bg-gradient-to-t from-[#111214] via-[#111214]/80 to-[#111214]/30 md:bg-gradient-to-r md:from-[#111214] md:via-[#111214]/85 md:to-[#111214]/10"
+              className="absolute inset-0 -z-10 bg-gradient-to-t from-hero via-hero/80 to-hero/30 md:bg-gradient-to-r md:from-hero md:via-hero/85 md:to-hero/10"
             />
           </>
         ) : (
@@ -44,8 +44,8 @@ export default function WelcomePage() {
             aria-hidden
             className="absolute inset-0 -z-10 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_30%,black_65%,transparent)]"
           >
-            <div className="absolute -right-32 -top-1/4 h-[160%] w-40 rotate-[28deg] bg-[#ff8a00]/[0.12] md:right-[10%] md:w-56" />
-            <div className="absolute -right-10 -top-1/4 h-[160%] w-1.5 rotate-[28deg] bg-[#ff8a00]/50 md:right-[26%] md:w-2" />
+            <div className="absolute -right-32 -top-1/4 h-[160%] w-40 rotate-[28deg] bg-accent/[0.12] md:right-[10%] md:w-56" />
+            <div className="absolute -right-10 -top-1/4 h-[160%] w-1.5 rotate-[28deg] bg-accent/50 md:right-[26%] md:w-2" />
           </div>
         )}
 
@@ -60,21 +60,21 @@ export default function WelcomePage() {
               <br />
               Workout.
               <br />
-              Never Quit<span className="text-[#ff8a00]">.</span>
+              Never Quit<span className="text-accent">.</span>
             </h1>
-            <p className="mt-5 text-sm font-semibold uppercase tracking-widest text-[#ff8a00]">{t.app.tagline}</p>
-            <p className="mt-4 text-lg leading-relaxed text-[#b8b8b8] md:text-xl">{t.welcome.lead}</p>
+            <p className="mt-5 text-sm font-semibold uppercase tracking-widest text-accent">{t.app.tagline}</p>
+            <p className="mt-4 text-lg leading-relaxed text-hero-muted md:text-xl">{t.welcome.lead}</p>
 
             <div className="mt-10 grid gap-3 sm:max-w-md">
               <Link
                 href="/login"
-                className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-[#ff8a00] px-6 text-base font-semibold text-[#111214] transition hover:brightness-105 active:scale-[0.99]"
+                className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-accent px-6 text-base font-semibold text-accent-foreground transition hover:brightness-105 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 {t.welcome.start}
               </Link>
               <Link
                 href="/login"
-                className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-white/20 px-6 text-base font-semibold text-white transition hover:bg-white/10 active:scale-[0.99]"
+                className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-white/20 px-6 text-base font-semibold text-white transition hover:bg-white/10 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 {t.welcome.haveAccount}
               </Link>
@@ -108,11 +108,11 @@ export default function WelcomePage() {
           <Logo className="h-10" />
           <p className="text-sm text-muted">
             {t.app.fullName} ·{" "}
-            <Link href="/privatliv" className="underline underline-offset-2">
+            <Link href="/privatliv" className="inline-flex min-h-11 items-center underline underline-offset-2">
               {t.welcome.privacy}
             </Link>{" "}
             ·{" "}
-            <Link href="/evidens" className="underline underline-offset-2">
+            <Link href="/evidens" className="inline-flex min-h-11 items-center underline underline-offset-2">
               {t.evidence.short}
             </Link>
           </p>

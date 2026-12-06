@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Check } from "lucide-react";
 import { Button } from "./ui";
 import { t } from "@/i18n";
 import { sendFeedback, type FeedbackState } from "@/app/(app)/profil/actions";
@@ -29,7 +30,7 @@ export function FeedbackButton() {
       >
         {t.feedback.open}
       </button>
-      <Link href="/evidens" className="mx-auto block w-fit py-2 text-center text-xs text-muted underline underline-offset-2">
+      <Link href="/evidens" className="mx-auto flex min-h-11 w-fit items-center text-center text-xs text-muted underline underline-offset-2">
         {t.evidence.link}
       </Link>
       {open && (
@@ -55,8 +56,9 @@ function FeedbackForm({ pathname, onClose }: { pathname: string; onClose: () => 
   if (state.sent) {
     return (
       <>
-        <p role="status" className="text-base">
-          ✓ {t.feedback.thanks}
+        <p role="status" className="flex items-center gap-2 text-base">
+          <Check aria-hidden size={20} strokeWidth={3} className="shrink-0 text-accent-text" />
+          {t.feedback.thanks}
         </p>
         <Button variant="secondary" onClick={onClose}>
           {t.feedback.close}

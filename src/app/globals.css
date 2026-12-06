@@ -16,6 +16,10 @@
   /* Datalinje i grafer (valideret: lyshedsbånd og kontrast mod fladen) */
   --chart-line: #a85400;
   --danger: #c0262d;
+  /* Mørke fotoflader (forsidens og Hjems hero): mørke i både lys og mørk tilstand */
+  --hero: #111214;
+  --hero-muted: #b8b8b8;
+  --hero-soft: #e6e6e6;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -47,6 +51,9 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-text: var(--accent-text);
   --color-danger: var(--danger);
+  --color-hero: var(--hero);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-soft: var(--hero-soft);
   --font-sans: var(--font-inter);
   --font-heading: var(--font-heading);
 }
@@ -74,4 +81,19 @@ h3 {
 :focus-visible {
   outline: 3px solid var(--accent-text);
   outline-offset: 2px;
+}
+
+/* Lille "pop", når en rekord eller milepæl vises. Kun med motion-safe: */
+@theme {
+  --animate-pop: lwn-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  @keyframes lwn-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }

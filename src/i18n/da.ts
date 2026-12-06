@@ -474,6 +474,58 @@ export const da = {
     tooFew: "Graf vises efter to pas med øvelsen.",
     empty: "Gennemfør dit første pas for at se din fremgang her.",
   },
+  achievements: {
+    title: "Milepæle",
+    next: "Næste milepæl",
+    reachedCount: (n: number, total: number) => `${n} af ${total} nået`,
+    name: (kind: string, target: number) =>
+      kind === "sessions"
+        ? target === 1
+          ? "Første pas"
+          : `${target} pas`
+        : kind === "records"
+          ? target === 1
+            ? "Første rekord"
+            : `${target} rekorder`
+          : kind === "volume"
+            ? `${(target / 1000).toLocaleString("da-DK")} ton løftet`
+            : `${target} uger i træk`,
+    how: (kind: string, target: number) =>
+      kind === "sessions"
+        ? target === 1
+          ? "Gennemfør dit første pas."
+          : `Gennemfør ${target} pas i alt.`
+        : kind === "records"
+          ? target === 1
+            ? "Løft mere end sidst på en øvelse: tungere, eller flere gentagelser med samme vægt."
+            : `Slå dine egne rekorder ${target} gange.`
+          : kind === "volume"
+            ? `Løft ${(target / 1000).toLocaleString("da-DK")} ton i alt (vægt × gentagelser).`
+            : `Træn mindst én gang om ugen i ${target} uger i træk.`,
+    progress: (kind: string, current: number, target: number) => {
+      const n = (v: number) => v.toLocaleString("da-DK", { maximumFractionDigits: 1 });
+      if (kind === "volume") return `${n(current / 1000)} af ${n(target / 1000)} ton`;
+      const unit = kind === "sessions" ? "pas" : kind === "records" ? (target === 1 ? "rekord" : "rekorder") : "uger";
+      return `${n(current)} af ${n(target)} ${unit}`;
+    },
+    reachedOn: (date: string) => `Nået ${date}`,
+    notYet: "Ikke nået endnu",
+    streak: "Uger i træk",
+    streakBest: (n: number) => `Bedste: ${n}`,
+    records: "Rekorder slået",
+    sinceStart: "Siden du startede",
+    sinceStartHint: "Dit tungeste sæt første gang mod dit bedste nu.",
+    sinceStartEmpty: "Når du løfter mere end første gang, kan du se forskellen her.",
+    newRecord: "Ny rekord!",
+    recordsToday: (n: number) => (n === 1 ? "Du slog en af dine rekorder i dag." : `Du slog ${n} af dine rekorder i dag.`),
+    previous: (text: string) => `Før: ${text}`,
+    newMilestone: "Ny milepæl",
+    baseline: "Første gang med en øvelse gemmes som dit udgangspunkt. Næste gang kan du slå det.",
+    emptyTitle: "Din fremgang starter her",
+    emptyText: "Efter hvert pas kan du se dine rekorder, hvor meget stærkere du er blevet, og hvilke milepæle du har nået.",
+    startFirst: "Start dit første pas",
+    homeEmpty: "Dine tal dukker op efter første pas.",
+  },
   tips: {
     title: "Tips & tricks",
     intro: "Korte råd til at træne sikkert og få mere ud af hvert pas.",

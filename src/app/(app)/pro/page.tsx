@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { t } from "@/i18n";
 import { proVisibleFor } from "@/lib/pro-access";
 import { openPortal, startCheckout } from "./actions";
+import { Check } from "lucide-react";
 
 export const metadata: Metadata = { title: t.pro.title };
 
@@ -72,7 +73,10 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
           <p className="text-3xl font-black tracking-tight">{t.pro.price}</p>
           <ul className="mt-4 space-y-2 text-base">
             {t.pro.features.map((f) => (
-              <li key={f}>✓ {f}</li>
+              <li key={f} className="flex items-start gap-2">
+                <Check aria-hidden size={18} strokeWidth={3} className="mt-0.5 shrink-0 text-accent-text" />
+                {f}
+              </li>
             ))}
           </ul>
           <form action={startCheckout} className="mt-5">

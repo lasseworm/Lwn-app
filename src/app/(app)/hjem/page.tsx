@@ -7,7 +7,10 @@ import { restAdvice, restFriendlyDay } from "@/lib/training/recovery";
 import { RestNotice } from "@/components/rest-notice";
 import { createProgram, startWorkout } from "../program/actions";
 import { snoozeReview } from "../profil/actions";
-import { percentChange, periodRanges, shouldOfferProgramReview, summarize, trainingHours, type SetRow } from "@/lib/training/stats";
+import { percentChange, periodRanges, shouldOfferProgramReview, summarize, trainingHours } from "@/lib/training/stats";
+import { computeAchievements, nextMilestone } from "@/lib/training/achievements";
+import { loadHistory } from "@/lib/training/history";
+import { NextMilestoneCard } from "@/components/achievements";
 import { tipOfTheDay } from "@/content/tips";
 import Link from "next/link";
 import { ArrowRight, CalendarCheck, ChevronRight, Clock, Dumbbell, Lightbulb, Settings, Trophy, type LucideIcon } from "lucide-react";
@@ -75,39 +78,19 @@ export default async function HomePage() {
   }
   const tip = tipOfTheDay(now);
 
-  // Din fremgang: pas i alt, træningstid i alt og løftet vægt de seneste 30 dage mod de 30 før
-  const { data: finished } = await supabase
-    .from("workouts")
-    .select("id, started_at, finished_at")
-    .eq("user_id", user.id)
-    .not("finished_at", "is", null);
-  const done = finished ?? [];
+  // Din fremgang: pas i alt, træningstid i alt og løftet vægt de seneste 30 dage mod de 30 før,
+  // plus næste milepæl, så man kan se, at man kommer videre
+  const history = await loadHistory(supabase, user.id);
+  const done = history.workouts;
   const { current, previous } = periodRanges("month", now);
-  const recent = done
-    .filter((w) => new Date(w.finished_at!) > previous.from)
-    .map((w) => ({ id: w.id, finished_at: w.finished_at! }));
-  let volumeChange: number | null = null;
-  if (recent.length > 0) {
-    const { data: setRows } = await supabase
-      .from("workout_sets")
-      .select("workout_id, exercise_id, weight_kg, reps, completed, is_warmup")
-      .in(
-        "workout_id",
-        recent.map((w) => w.id),
-      );
-    const sets: SetRow[] = (setRows ?? []).map((s) => ({
-      workout_id: s.workout_id ?? "",
-      exercise_id: s.exercise_id ?? "",
-      weight_kg: s.weight_kg,
-      reps: s.reps ?? 0,
-      completed: !!s.completed,
-      is_warmup: !!s.is_warmup,
-    }));
-    volumeChange = percentChange(
-      summarize(recent, sets, current, null).volumeKg,
-      summarize(recent, sets, previous, null).volumeKg,
-    );
-  }
+  const hasRecent = done.some((w) => new Date(w.finished_at) > previous.from);
+  const volumeChange = hasRecent
+    ? percentChange(
+        summarize(done, history.sets, current, null).volumeKg,
+        summarize(done, history.sets, previous, null).volumeKg,
+      )
+    : null;
+  const nextGoal = nextMilestone(computeAchievements(done, history.sets, now));
   const stats: { icon: LucideIcon; value: string; label: string }[] = [
     { icon: CalendarCheck, value: String(done.length), label: t.home.statWorkouts },
     { icon: Clock, value: t.home.hoursValue(trainingHours(done)), label: t.home.statHours },
@@ -145,7 +128,7 @@ export default async function HomePage() {
       </header>
 
       {/* Hero: foto med mørk toning, så teksten altid kan læses (ens i lys og mørk tilstand) */}
-      <section className="relative isolate overflow-hidden rounded-3xl bg-[#111214] px-5 pb-4 pt-36 text-white">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-hero px-5 pb-4 pt-36 text-white">
         {/* Billedet fylder lige så meget som før kortet blev lavere: det går 84px ud over kortet (40 top, 44 bund) og beskæres af overflow-hidden */}
         <div aria-hidden className="absolute inset-x-0 -bottom-11 -top-10 -z-20">
           <Image
@@ -158,23 +141,23 @@ export default async function HomePage() {
             className="object-cover object-[50%_15%]"
           />
         </div>
-        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#111214] via-[#111214]/75 to-[#111214]/10" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-hero via-hero/75 to-hero/10" />
 
         <h1 className="text-4xl font-extrabold leading-tight">
           {returning ? t.home.welcomeBack(firstName(profile?.display_name)) : t.home.welcomeNew(firstName(profile?.display_name))}
         </h1>
-        <p className="mt-1 text-lg text-[#e6e6e6]">{returning ? t.home.heroSub : t.home.heroSubNew}</p>
+        <p className="mt-1 text-lg text-hero-soft">{returning ? t.home.heroSub : t.home.heroSubNew}</p>
 
         <div className="mt-5">
           {open ? (
-            <ButtonLink href={`/traening/${open.id}`} className="shadow-lg shadow-[#ff8a00]/20">
+            <ButtonLink href={`/traening/${open.id}`} className="shadow-lg shadow-accent/20">
               {t.workout.resume}
               <ArrowRight aria-hidden size={20} />
             </ButtonLink>
           ) : next ? (
             <form action={startWorkout}>
               <input type="hidden" name="dayId" value={next.id} />
-              <Button type="submit" className="shadow-lg shadow-[#ff8a00]/20">
+              <Button type="submit" className="shadow-lg shadow-accent/20">
                 {t.workout.startNow}
                 <ArrowRight aria-hidden size={20} />
               </Button>
@@ -182,7 +165,7 @@ export default async function HomePage() {
           ) : (
             <ButtonLink
               href={!onboarded ? "/onboarding" : !gym ? "/center/find" : equipmentCount === 0 ? "/center/tilfoej" : "/program"}
-              className="shadow-lg shadow-[#ff8a00]/20"
+              className="shadow-lg shadow-accent/20"
             >
               {!onboarded ? t.workout.getStarted : !gym ? t.gym.chooseGym : equipmentCount === 0 ? t.gym.addMachine : t.program.generate}
               <ArrowRight aria-hidden size={20} />
@@ -237,16 +220,27 @@ export default async function HomePage() {
         <h2 id="progress-heading" className="text-2xl font-bold">
           {t.home.yourProgress}
         </h2>
-        <Link href="/fremgang" className="grid grid-cols-3 gap-3">
-          {stats.map(({ icon: Icon, value, label }) => (
-            <span key={label} className="flex flex-col items-center rounded-2xl border border-border bg-surface px-2 py-4 text-center">
-              <Icon aria-hidden size={28} className="text-accent" />
-              <span className="mt-2 text-2xl font-extrabold tabular-nums">{value}</span>
-              <span className="text-sm text-muted">{label}</span>
-            </span>
-          ))}
-        </Link>
-        <p className="text-xs text-muted">{t.home.statVolumeHint}</p>
+        {returning ? (
+          <>
+            <Link href="/fremgang" className="grid grid-cols-3 gap-3">
+              {stats.map(({ icon: Icon, value, label }) => (
+                <span key={label} className="flex flex-col items-center rounded-2xl border border-border bg-surface px-2 py-4 text-center">
+                  <Icon aria-hidden size={28} className="text-accent-text" />
+                  <span className="mt-2 text-2xl font-extrabold tabular-nums">{value}</span>
+                  <span className="text-sm text-muted">{label}</span>
+                </span>
+              ))}
+            </Link>
+            <p className="text-xs text-muted">{t.home.statVolumeHint}</p>
+          </>
+        ) : (
+          <p className="text-base text-muted">{t.achievements.homeEmpty}</p>
+        )}
+        {nextGoal && (
+          <Link href="/fremgang" className="block rounded-2xl hover:opacity-95">
+            <NextMilestoneCard next={nextGoal} />
+          </Link>
+        )}
       </section>
 
       <h2 className="pt-2 text-2xl font-bold">{t.home.moreTitle}</h2>
