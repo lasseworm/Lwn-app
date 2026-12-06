@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { SetRow, WorkoutRow } from "./stats";
+import { exerciseName, type Dictionary } from "@/i18n";
 
 type Db = SupabaseClient<Database>;
 
@@ -15,8 +16,8 @@ export type History = {
   names: Map<string, string>;
 };
 
-/** Hele brugerens træningshistorik: afsluttede pas og deres sæt */
-export async function loadHistory(supabase: Db, userId: string): Promise<History> {
+/** Hele brugerens træningshistorik: afsluttede pas og deres sæt. Med `t` får øvelserne navne på brugerens sprog. */
+export async function loadHistory(supabase: Db, userId: string, t?: Dictionary): Promise<History> {
   const workouts: History["workouts"] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
@@ -38,7 +39,7 @@ export async function loadHistory(supabase: Db, userId: string): Promise<History
       // Filtrér via pasets ejer i stedet for en lang liste af id'er i URL'en
       const { data, error } = await supabase
         .from("workout_sets")
-        .select("workout_id, exercise_id, weight_kg, reps, completed, is_warmup, exercises(name), workouts!inner(user_id, finished_at)")
+        .select("workout_id, exercise_id, weight_kg, reps, completed, is_warmup, exercises(slug, name), workouts!inner(user_id, finished_at)")
         .eq("workouts.user_id", userId)
         .not("workouts.finished_at", "is", null)
         .order("id")
@@ -53,7 +54,7 @@ export async function loadHistory(supabase: Db, userId: string): Promise<History
           completed: !!s.completed,
           is_warmup: !!s.is_warmup,
         });
-        if (s.exercise_id && s.exercises?.name) names.set(s.exercise_id, s.exercises.name);
+        if (s.exercise_id && s.exercises?.name) names.set(s.exercise_id, t ? exerciseName(t, s.exercises) : s.exercises.name);
       }
       if ((data ?? []).length < PAGE) break;
     }

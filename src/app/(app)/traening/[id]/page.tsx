@@ -6,18 +6,23 @@ import { PHOTO_BUCKET } from "@/lib/ai/photo";
 import { loadCatalog, loadGymEquipment, loadPreferences } from "@/lib/training/data";
 import { loadTypeFor } from "@/lib/training/generator";
 import { repStepFor, type ProgressState } from "@/lib/training/progression";
-import { t } from "@/i18n";
+import { dayName, exerciseName } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { Trophy } from "lucide-react";
 import { MilestoneBadge, NextMilestoneCard } from "@/components/achievements";
 import { computeAchievements, nextMilestone, workoutHighlights } from "@/lib/training/achievements";
 import { loadHistory } from "@/lib/training/history";
 import { WorkoutSession, type SessionItem, type AltOption, type LoggedSet } from "./workout-session";
 
-export const metadata: Metadata = { title: "Træning" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.workout.title };
+}
 
-const fmtKg = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 2 });
+const fmtKg = (intl: string, n: number) => n.toLocaleString(intl, { maximumFractionDigits: 2 });
 
 export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
+  const t = await getT();
   const { id } = await props.params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase, user } = await requireUser();
@@ -31,11 +36,11 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   if (!workout) notFound();
 
   if (workout.finished_at)
-    return <Summary workout={{ id: workout.id, finished_at: workout.finished_at }} title={workout.program_days?.name ?? ""} />;
+    return <Summary workout={{ id: workout.id, finished_at: workout.finished_at }} title={dayName(t, workout.program_days?.name ?? "")} />;
 
   const [catalog, equipment, preferences, { data: planRows }, { data: progressRows }, { data: logged }, { data: profile }] =
     await Promise.all([
-      loadCatalog(supabase),
+      loadCatalog(supabase, t),
       workout.gym_id ? loadGymEquipment(supabase, workout.gym_id) : Promise.resolve([]),
       loadPreferences(supabase, user.id),
       supabase
@@ -143,7 +148,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   return (
     <WorkoutSession
       workoutId={workout.id}
-      title={workout.program_days?.name ?? ""}
+      title={dayName(t, workout.program_days?.name ?? "")}
       items={items}
       pool={pool}
       logged={loggedSets}
@@ -154,9 +159,10 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
 }
 
 async function Summary({ workout, title }: { workout: { id: string; finished_at: string }; title: string }) {
+  const t = await getT();
   const workoutId = workout.id;
   const { supabase, user } = await requireUser();
-  const history = await loadHistory(supabase, user.id);
+  const history = await loadHistory(supabase, user.id, t);
   const ach = computeAchievements(history.workouts, history.sets, new Date());
   const highlights = workoutHighlights(ach, workout);
   const next = nextMilestone(ach);
@@ -164,10 +170,10 @@ async function Summary({ workout, title }: { workout: { id: string; finished_at:
   const earlier = new Set(history.workouts.filter((w) => w.finished_at < workout.finished_at).map((w) => w.id));
   const doneBefore = new Set(history.sets.filter((s) => earlier.has(s.workout_id)).map((s) => s.exercise_id));
   const firstTimers = new Set(history.sets.filter((s) => s.workout_id === workoutId && s.completed && !doneBefore.has(s.exercise_id)).map((s) => s.exercise_id));
-  const setText = (x: { weight: number | null; reps: number }) => (x.weight ? `${fmtKg(x.weight)} kg × ${x.reps}` : `${x.reps} reps`);
+  const setText = (x: { weight: number | null; reps: number }) => (x.weight ? `${fmtKg(t.intl, x.weight)} kg × ${x.reps}` : `${x.reps} reps`);
   const { data: sets } = await supabase
     .from("workout_sets")
-    .select("exercise_id, equipment_id, completed, is_warmup, pain_reported, exercises(name)")
+    .select("exercise_id, equipment_id, completed, is_warmup, pain_reported, exercises(slug, name)")
     .eq("workout_id", workoutId);
   const work = (sets ?? []).filter((s) => !s.is_warmup);
   const done = work.filter((s) => s.completed);
@@ -175,7 +181,7 @@ async function Summary({ workout, title }: { workout: { id: string; finished_at:
   const groups = new Map<string, { name: string; done: number; pain: boolean; exerciseId: string; equipmentId: string }>();
   for (const s of work) {
     const k = `${s.exercise_id}|${s.equipment_id}`;
-    const g = groups.get(k) ?? { name: s.exercises?.name ?? "", done: 0, pain: false, exerciseId: s.exercise_id ?? "", equipmentId: s.equipment_id ?? "" };
+    const g = groups.get(k) ?? { name: s.exercises ? exerciseName(t, s.exercises) : "", done: 0, pain: false, exerciseId: s.exercise_id ?? "", equipmentId: s.equipment_id ?? "" };
     if (s.completed) g.done++;
     if (s.pain_reported) g.pain = true;
     groups.set(k, g);
@@ -244,7 +250,7 @@ async function Summary({ workout, title }: { workout: { id: string; finished_at:
                 <span className="block text-sm text-muted">
                   {g.pain
                     ? t.workout.stopped
-                    : `${g.done} sæt · ${t.workout.nextTime}: ${w != null ? `${fmtKg(w)} kg × ` : ""}${r ?? "–"}${p?.hold_level ? ` (${t.workout.sameLevel.toLowerCase()})` : ""}`}
+                    : `${t.workout.setsDone(g.done)} · ${t.workout.nextTime}: ${w != null ? `${fmtKg(t.intl, w)} kg × ` : ""}${r ?? "–"}${p?.hold_level ? ` (${t.workout.sameLevel.toLowerCase()})` : ""}`}
                 </span>
               </li>
             );

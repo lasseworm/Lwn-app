@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CalendarCheck, Dumbbell, Flame, Trophy, type LucideIcon } from "lucide-react";
 import type { Milestone, MilestoneKind } from "@/lib/training/achievements";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 
 const ICONS: Record<MilestoneKind, LucideIcon> = {
   sessions: CalendarCheck,
@@ -10,7 +10,7 @@ const ICONS: Record<MilestoneKind, LucideIcon> = {
   streak: Flame,
 };
 
-export const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("da-DK", { day: "numeric", month: "short", year: "numeric" });
+export const fmtDay = (intl: string, iso: string) => new Date(iso).toLocaleDateString(intl, { day: "numeric", month: "short", year: "numeric" });
 
 /** Vandret fremskridtsstreg (0–1) med tekst ved siden af til skærmlæsere */
 export function ProgressBar({ value, label }: { value: number; label: string }) {
@@ -24,7 +24,8 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
 }
 
 /** Medalje for én milepæl: fyldt orange når den er nået, stiplet når den venter */
-export function MilestoneBadge({ milestone, fresh = false }: { milestone: Milestone; fresh?: boolean }) {
+export async function MilestoneBadge({ milestone, fresh = false }: { milestone: Milestone; fresh?: boolean }) {
+  const t = await getT();
   const Icon = ICONS[milestone.kind];
   const done = !!milestone.achievedAt;
   return (
@@ -38,19 +39,20 @@ export function MilestoneBadge({ milestone, fresh = false }: { milestone: Milest
         <Icon size={28} strokeWidth={done ? 2.5 : 2} />
       </span>
       <span className="text-sm font-semibold leading-tight">{t.achievements.name(milestone.kind, milestone.target)}</span>
-      <span className="text-xs text-muted">{done ? t.achievements.reachedOn(fmtDay(milestone.achievedAt!)) : t.achievements.notYet}</span>
+      <span className="text-xs text-muted">{done ? t.achievements.reachedOn(fmtDay(t.intl, milestone.achievedAt!)) : t.achievements.notYet}</span>
     </li>
   );
 }
 
 /** Kort med den nærmeste milepæl og hvor langt man er */
-export function NextMilestoneCard({
+export async function NextMilestoneCard({
   next,
   children,
 }: {
   next: { milestone: Milestone; current: number; progress: number };
   children?: ReactNode;
 }) {
+  const t = await getT();
   const { milestone, current } = next;
   const Icon = ICONS[milestone.kind];
   const progressText = t.achievements.progress(milestone.kind, current, milestone.target);

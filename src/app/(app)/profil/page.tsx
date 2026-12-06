@@ -5,14 +5,20 @@ import { Card } from "@/components/ui";
 import { requireUser } from "@/lib/gyms";
 import { proVisibleFor } from "@/lib/pro-access";
 import { signOut } from "@/app/login/actions";
-import { t } from "@/i18n";
+import { exerciseName } from "@/i18n";
+import { getT } from "@/i18n/server";
+import { LanguagePicker } from "@/components/language-switch";
 import { OnboardingForm } from "../onboarding/onboarding-form";
 import { removePreference } from "./actions";
 import { DeleteAccountForm } from "./delete-account-form";
 
-export const metadata: Metadata = { title: t.profile.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.profile.title };
+}
 
 export default async function ProfilePage(props: PageProps<"/profil">) {
+  const t = await getT();
   const sp = await props.searchParams;
   const { supabase, user } = await requireUser();
   // Pro er skjult under testen – men den, der har et abonnement, skal altid kunne administrere det
@@ -23,7 +29,7 @@ export default async function ProfilePage(props: PageProps<"/profil">) {
     supabase.from("profiles").select("display_name, experience_level, goal, sessions_per_week, warmup_enabled, active_gym_id").eq("id", user.id).maybeSingle(),
     supabase
       .from("exercise_preferences")
-      .select("original_exercise_id, excluded, reason, original:exercises!exercise_preferences_original_exercise_id_fkey(name), replacement:exercises!exercise_preferences_replacement_exercise_id_fkey(name)")
+      .select("original_exercise_id, excluded, reason, original:exercises!exercise_preferences_original_exercise_id_fkey(slug, name), replacement:exercises!exercise_preferences_replacement_exercise_id_fkey(slug, name)")
       .eq("user_id", user.id),
     supabase.from("user_gyms").select("gyms(id, name, city)").eq("user_id", user.id),
   ]);
@@ -52,7 +58,7 @@ export default async function ProfilePage(props: PageProps<"/profil">) {
             {[
               profile?.experience_level ? t.onboarding.experience[profile.experience_level]?.label : null,
               profile?.goal ? t.onboarding.goals[profile.goal] : null,
-              profile?.sessions_per_week ? `${profile.sessions_per_week} pas/uge` : null,
+              profile?.sessions_per_week ? t.onboarding.perWeek(profile.sessions_per_week) : null,
             ]
               .filter(Boolean)
               .join(" · ") || t.onboarding.title}
@@ -83,9 +89,9 @@ export default async function ProfilePage(props: PageProps<"/profil">) {
               {(prefs ?? []).map((p) => (
                 <li key={p.original_exercise_id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <span className="min-w-0">
-                    <span className="block truncate text-base font-semibold">{p.original?.name}</span>
+                    <span className="block truncate text-base font-semibold">{p.original ? exerciseName(t, p.original) : ""}</span>
                     <span className="block text-sm text-muted">
-                      {p.excluded ? t.profile.excluded : t.profile.replacedBy(p.replacement?.name ?? "–")}
+                      {p.excluded ? t.profile.excluded : t.profile.replacedBy(p.replacement ? exerciseName(t, p.replacement) : "–")}
                       {p.reason && t.workout.reasons[p.reason] ? ` · ${t.workout.reasons[p.reason]}` : ""}
                     </span>
                   </span>
@@ -124,6 +130,13 @@ export default async function ProfilePage(props: PageProps<"/profil">) {
             </li>
           </ul>
         </Card>
+      </section>
+
+      {/* Sprog */}
+      <section className="space-y-3">
+        <h2 className="text-xl font-bold">{t.language.title}</h2>
+        <p className="text-sm text-muted">{t.language.hint}</p>
+        <LanguagePicker />
       </section>
 
       {/* Mere */}

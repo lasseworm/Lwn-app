@@ -2,10 +2,11 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { createProgram, type GenerateState } from "./actions";
 
 export function GenerateForm({ sessions, label, secondary = false }: { sessions: number; label: string; secondary?: boolean }) {
+  const t = useT();
   const [state, action, pending] = useActionState<GenerateState, FormData>(createProgram, {});
   return (
     <form action={action} className="space-y-3">

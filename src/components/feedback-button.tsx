@@ -5,11 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Check } from "lucide-react";
 import { Button } from "./ui";
-import { t } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { sendFeedback, type FeedbackState } from "@/app/(app)/profil/actions";
 
 /** Diskret "Giv feedback" nederst på hver side – gemmer besked + skærm i tabellen feedback */
 export function FeedbackButton() {
+  const t = useT();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Ny nøgle ved hver åbning: formularen starter altid forfra, så man kan sende flere gange
@@ -52,6 +53,7 @@ export function FeedbackButton() {
 }
 
 function FeedbackForm({ pathname, onClose }: { pathname: string; onClose: () => void }) {
+  const t = useT();
   const [state, action, pending] = useActionState<FeedbackState, FormData>(sendFeedback, {});
   if (state.sent) {
     return (

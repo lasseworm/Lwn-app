@@ -67,8 +67,8 @@ describe("validateWeightSettings", () => {
   });
 
   it("afviser ugyldige værdier", () => {
-    expect(validateWeightSettings({ weight_step_kg: -1 })).toMatch(/Vægttrin/);
-    expect(validateWeightSettings({ weight_step_kg: 7, extra_plate_kg: 7 })).toMatch(/Mellempladen/);
-    expect(validateWeightSettings({ weight_step_kg: 7, min_weight_kg: 50, max_weight_kg: 10 })).toMatch(/Højeste/);
+    expect(validateWeightSettings({ weight_step_kg: -1 })).toBe("step");
+    expect(validateWeightSettings({ weight_step_kg: 7, extra_plate_kg: 7 })).toBe("extra");
+    expect(validateWeightSettings({ weight_step_kg: 7, min_weight_kg: 50, max_weight_kg: 10 })).toBe("order");
   });
 });

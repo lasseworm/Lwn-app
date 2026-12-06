@@ -17,7 +17,8 @@ import {
   type ProgressState,
 } from "@/lib/training/progression";
 import { validWeights } from "@/lib/equipment/weights";
-import { muscleName, t } from "@/i18n";
+import { muscleName } from "@/i18n";
+import { useT } from "@/i18n/client";
 import { ExerciseIllustration } from "@/components/exercise-illustration";
 import { deleteSet, finishWorkout, logSet, savePreference, updateSet } from "../actions";
 
@@ -77,7 +78,7 @@ type ItemState = {
   status: "active" | "skipped" | "stopped";
 };
 
-const fmtKg = (n: number | null) => (n == null ? "–" : n.toLocaleString("da-DK", { maximumFractionDigits: 2 }));
+const fmtKg = (intl: string, n: number | null) => (n == null ? "–" : n.toLocaleString(intl, { maximumFractionDigits: 2 }));
 
 function buildRows(p: Prescription, plan: PlanTarget, weight: number | null, warmup: boolean, opt: AltOption): Row[] {
   const work: Row[] = Array.from({ length: plan.sets }, () => ({ weight, reps: p.reps, done: false, warmup: false }));
@@ -186,6 +187,7 @@ export function WorkoutSession({
   warmupEnabled: boolean;
   nowIso: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const now = useMemo(() => new Date(nowIso), [nowIso]);
   const { holds, toggle: toggleHold } = useStoredHolds(workoutId);
@@ -381,7 +383,7 @@ export function WorkoutSession({
       {/* -------------------------------------------------------------- Oversigt */}
       <header>
         <p className="text-sm font-semibold uppercase tracking-widest text-muted">{title}</p>
-        <nav aria-label="Øvelser" className="-my-2 mt-1 flex gap-1.5">
+        <nav aria-label={t.workout.exercisesNav} className="-my-2 mt-1 flex gap-1.5">
           {state.map((s, i) => {
             const allDone = s.rows.filter((r) => !r.warmup).every((r) => r.done);
             return (
@@ -419,7 +421,7 @@ export function WorkoutSession({
           <div className="min-w-0 flex-1">
             <h1 className="text-3xl font-black leading-tight tracking-tight">{opt.name}</h1>
             <p className="mt-1 text-sm text-muted">
-              {opt.primaryMuscles.map(muscleName).join(", ")} ·{" "}
+              {opt.primaryMuscles.map((m) => muscleName(t, m)).join(", ")} ·{" "}
               <Link href={`/katalog/${opt.machineTypeSlug}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">
                 {t.workout.instructions}
               </Link>
@@ -447,7 +449,7 @@ export function WorkoutSession({
               <p className="mt-1 text-2xl font-black tracking-tight">
                 {cur.plan.sets} × {p.reps}
                 {timed && ` ${t.workout.seconds}`}
-                {showWeight && cur.targetWeight != null && ` · ${fmtKg(cur.targetWeight)} kg`}
+                {showWeight && cur.targetWeight != null && ` · ${fmtKg(t.intl, cur.targetWeight)} kg`}
                 {!showWeight && ` · ${t.workout.bodyweight}`}
               </p>
               {p.fromHold && <p className="mt-1 text-sm text-muted">{t.workout.holdNote}</p>}
@@ -468,10 +470,10 @@ export function WorkoutSession({
                 <p className="text-base font-bold">{t.workout.pauseTitle(p.pause.days)}</p>
                 <p className="text-sm">{t.workout.pauseText}</p>
                 {p.pause.suggestedWeight != null && (
-                  <Button onClick={() => chooseWeight(p.pause!.suggestedWeight!)}>{t.workout.pauseLighter(fmtKg(p.pause.suggestedWeight))}</Button>
+                  <Button onClick={() => chooseWeight(p.pause!.suggestedWeight!)}>{t.workout.pauseLighter(fmtKg(t.intl, p.pause.suggestedWeight))}</Button>
                 )}
                 <Button variant="secondary" onClick={() => (p.weight != null ? chooseWeight(p.weight) : update((s) => ({ ...s, started: true })))}>
-                  {t.workout.pauseKeep(fmtKg(p.weight))}
+                  {t.workout.pauseKeep(fmtKg(t.intl, p.weight))}
                 </Button>
               </div>
             )}
@@ -503,7 +505,7 @@ export function WorkoutSession({
                         {showWeight && (
                           <Stepper
                             label={t.workout.kg}
-                            value={fmtKg(r.weight)}
+                            value={fmtKg(t.intl, r.weight)}
                             onMinus={() => changeRow(ri, { weight: stepWeight(r.weight, -1, opt.settings) })}
                             onPlus={() => changeRow(ri, { weight: stepWeight(r.weight, 1, opt.settings) })}
                           />
@@ -608,6 +610,7 @@ export function WorkoutSession({
  * så man ikke skal kigge på telefonen undervejs. Sættet markeres stadig selv som udført.
  */
 function HoldTimer({ seconds }: { seconds: number }) {
+  const t = useT();
   const [left, setLeft] = useState<number | null>(null);
   const audio = useRef<AudioContext | null>(null);
 
@@ -724,6 +727,7 @@ function SmallButton({
 }
 
 function StartWeightPicker({ weights, assisted, onChoose }: { weights: number[]; assisted: boolean; onChoose: (w: number) => void }) {
+  const t = useT();
   // Assisteret: start med rigeligt hjælp (midt i stakken); ellers den letteste vægt
   const [i, setI] = useState(assisted ? Math.floor(weights.length / 2) : 0);
   const w = weights[i] ?? 0;
@@ -732,15 +736,15 @@ function StartWeightPicker({ weights, assisted, onChoose }: { weights: number[];
       <p className="text-base font-bold">{t.workout.startWeightTitle}</p>
       <p className="text-sm">{assisted ? t.workout.assistedHint : t.workout.startWeightHint}</p>
       <div className="flex items-center justify-center gap-4">
-        <button type="button" onClick={() => setI(Math.max(0, i - 1))} aria-label="Lettere" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
+        <button type="button" onClick={() => setI(Math.max(0, i - 1))} aria-label={t.workout.lighter} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
           <Minus aria-hidden />
         </button>
-        <span className="min-w-24 text-center text-3xl font-black tabular-nums">{fmtKg(w)} kg</span>
-        <button type="button" onClick={() => setI(Math.min(weights.length - 1, i + 1))} aria-label="Tungere" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
+        <span className="min-w-24 text-center text-3xl font-black tabular-nums">{fmtKg(t.intl, w)} kg</span>
+        <button type="button" onClick={() => setI(Math.min(weights.length - 1, i + 1))} aria-label={t.workout.heavier} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
           <Plus aria-hidden />
         </button>
       </div>
-      <Button onClick={() => onChoose(w)}>{t.workout.useWeight(fmtKg(w))}</Button>
+      <Button onClick={() => onChoose(w)}>{t.workout.useWeight(fmtKg(t.intl, w))}</Button>
     </div>
   );
 }
@@ -775,6 +779,7 @@ function AlternativesSheet({
   onPick: (o: AltOption, reason: string, remember: boolean) => void;
   onSkip: (reason: string, remember: boolean) => void;
 }) {
+  const t = useT();
   const reason = "dislike";
   const [remember, setRemember] = useState(true);
   const [i, setI] = useState(0);
@@ -808,7 +813,7 @@ function AlternativesSheet({
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xl font-bold">{o.name}</p>
-                <p className="text-sm text-muted">{o.primaryMuscles.map(muscleName).join(", ")}</p>
+                <p className="text-sm text-muted">{o.primaryMuscles.map((m) => muscleName(t, m)).join(", ")}</p>
               </div>
               {o.photoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element -- signeret URL, udløber efter 1 time

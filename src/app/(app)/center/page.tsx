@@ -4,21 +4,26 @@ import { redirect } from "next/navigation";
 import { ButtonLink, Card, SampleBadge, StatusBadge } from "@/components/ui";
 import { getActiveGym } from "@/lib/gyms";
 import { PHOTO_BUCKET } from "@/lib/ai/photo";
-import { muscleName, t } from "@/i18n";
+import { machineName, muscleName } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { Dumbbell } from "lucide-react";
 
-export const metadata: Metadata = { title: t.gym.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.gym.title };
+}
 
 const CATEGORY_ORDER = ["machine", "multi", "free_weight", "accessory", "cardio"];
 
 export default async function CenterPage(props: PageProps<"/center">) {
+  const t = await getT();
   const { supabase, gym } = await getActiveGym();
   if (!gym) redirect("/center/find");
   const sp = await props.searchParams;
 
   const { data: equipment } = await supabase
     .from("gym_equipment")
-    .select("id, custom_name, status, photo_path, machine_types(name, category, primary_muscles, is_multipurpose)")
+    .select("id, custom_name, status, photo_path, machine_types(slug, name, category, primary_muscles, is_multipurpose)")
     .eq("gym_id", gym.id)
     .order("updated_at", { ascending: false });
 
@@ -110,10 +115,10 @@ export default async function CenterPage(props: PageProps<"/center">) {
                         </span>
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 text-base font-semibold leading-snug">{mt?.name}</span>
+                        <span className="line-clamp-2 text-base font-semibold leading-snug">{mt ? machineName(t, mt) : ""}</span>
                         <span className="block truncate text-sm text-muted">
                           {e.custom_name ??
-                            (mt?.is_multipurpose ? t.catalog.multipurpose : (mt?.primary_muscles ?? []).map(muscleName).join(", "))}
+                            (mt?.is_multipurpose ? t.catalog.multipurpose : (mt?.primary_muscles ?? []).map((m) => muscleName(t, m)).join(", "))}
                         </span>
                       </span>
                       <StatusBadge status={e.status ?? "pending"} label={t.equipment.status[e.status ?? "pending"]} />

@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import type { Locale } from "@/i18n";
 import { aiModel } from "./config";
 
 export type CatalogEntry = { slug: string; name: string; category: string };
@@ -50,12 +51,16 @@ function logUsage(kind: string, usage: Anthropic.Usage) {
 // Genkendelse af maskintype
 // ---------------------------------------------------------------------------
 
+/** Sproget som reasoning_short skrives på (vises for brugeren) */
+const LANGUAGE_NAME: Record<Locale, string> = { da: "Danish", en: "English" };
+
 export type UsageCallback = (usage: { input_tokens: number; output_tokens: number }) => void;
 
 export async function recognizeEquipment(
   img: ImageInput,
   catalog: CatalogEntry[],
   onUsage?: UsageCallback,
+  locale: Locale = "da",
 ): Promise<EquipmentRecognition> {
   const slugs = catalog.map((c) => c.slug) as [string, ...string[]];
   const schema = z.object({
@@ -83,7 +88,7 @@ export async function recognizeEquipment(
       "- contains_people: true if any person or recognisable body part (face, body) is visible.\n" +
       "- confidence: 0 to 1. Use below 0.6 when the angle, lighting or machine type is ambiguous.\n" +
       "- alternatives: up to 3 other plausible slugs, most likely first. Empty if none.\n" +
-      "- reasoning_short: one short sentence in Danish explaining the choice.",
+      `- reasoning_short: one short sentence in ${LANGUAGE_NAME[locale]} explaining the choice.`,
     messages: [
       {
         role: "user",
@@ -127,7 +132,7 @@ const stackSchema = z.object({
 const positiveOrNull = (n: number | null, max: number) =>
   n != null && Number.isFinite(n) && n > 0 && n <= max ? Math.round(n * 100) / 100 : null;
 
-export async function readWeightStack(img: ImageInput, onUsage?: UsageCallback): Promise<WeightStackReading> {
+export async function readWeightStack(img: ImageInput, onUsage?: UsageCallback, locale: Locale = "da"): Promise<WeightStackReading> {
   const response = await getClient().messages.parse({
     model: aiModel(),
     max_tokens: 4000,
@@ -140,7 +145,7 @@ export async function readWeightStack(img: ImageInput, onUsage?: UsageCallback):
       "- extra_plate_kg: weight of a small add-on/half plate on top of the stack, if visible; otherwise null.\n" +
       "- Use null for any value you cannot read. Never guess numbers you cannot see.\n" +
       "- is_weight_stack: false if the photo does not show a weight stack. contains_people: true if a person is visible.\n" +
-      "- confidence: 0 to 1. reasoning_short: one short sentence in Danish.",
+      `- confidence: 0 to 1. reasoning_short: one short sentence in ${LANGUAGE_NAME[locale]}.`,
     messages: [
       {
         role: "user",
@@ -172,7 +177,7 @@ export async function readWeightStack(img: ImageInput, onUsage?: UsageCallback):
 // Test-tilstand (AI_MODE=mock): opdigtede, men realistiske svar. Koster intet.
 // ---------------------------------------------------------------------------
 
-export function mockRecognizeEquipment(catalog: CatalogEntry[]): EquipmentRecognition {
+export function mockRecognizeEquipment(catalog: CatalogEntry[], locale: Locale = "da"): EquipmentRecognition {
   const has = (s: string) => catalog.some((c) => c.slug === s);
   return {
     is_equipment: true,
@@ -180,11 +185,14 @@ export function mockRecognizeEquipment(catalog: CatalogEntry[]): EquipmentRecogn
     machine_type_slug: has("chest_press") ? "chest_press" : (catalog[0]?.slug ?? null),
     confidence: 0.85,
     alternatives: ["pec_deck", "shoulder_press"].filter(has),
-    reasoning_short: "Testsvar: siddende maskine med håndtag i brysthøjde, der presses fremad.",
+    reasoning_short:
+      locale === "en"
+        ? "Test answer: seated machine with handles at chest height that are pressed forwards."
+        : "Testsvar: siddende maskine med håndtag i brysthøjde, der presses fremad.",
   };
 }
 
-export function mockReadWeightStack(): WeightStackReading {
+export function mockReadWeightStack(locale: Locale = "da"): WeightStackReading {
   return {
     is_weight_stack: true,
     contains_people: false,
@@ -194,6 +202,9 @@ export function mockReadWeightStack(): WeightStackReading {
     max_kg: 105,
     extra_plate_kg: 3.5,
     confidence: 0.8,
-    reasoning_short: "Testsvar: 15 plader à 7 kg med en mellemplade på 3,5 kg.",
+    reasoning_short:
+      locale === "en"
+        ? "Test answer: 15 plates of 7 kg with a 3.5 kg add-on plate."
+        : "Testsvar: 15 plader à 7 kg med en mellemplade på 3,5 kg.",
   };
 }

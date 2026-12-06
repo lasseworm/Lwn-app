@@ -11,20 +11,24 @@ import { percentChange, periodRanges, shouldOfferProgramReview, summarize, train
 import { computeAchievements, nextMilestone } from "@/lib/training/achievements";
 import { loadHistory } from "@/lib/training/history";
 import { NextMilestoneCard } from "@/components/achievements";
-import { tipOfTheDay } from "@/content/tips";
+import { tipOfTheDay, tipsFor } from "@/content/tips";
 import Link from "next/link";
 import { ArrowRight, CalendarCheck, ChevronRight, Clock, Dumbbell, Lightbulb, Settings, Trophy, type LucideIcon } from "lucide-react";
 import { ReviewForm } from "./review-form";
 import { createClient } from "@/lib/supabase/server";
-import { t } from "@/i18n";
+import { getLocale, getT } from "@/i18n/server";
 import { proVisibleFor } from "@/lib/pro-access";
 
-export const metadata: Metadata = { title: t.nav.home };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.nav.home };
+}
 
 /** Kun fornavnet i velkomsten ("Lasse Worm Frost-Nielsen" → "Lasse") */
 const firstName = (name?: string | null) => name?.trim().split(/\s+/)[0] || null;
 
 export default async function HomePage() {
+  const t = await getT();
   const supabase = await createClient();
   const {
     data: { user },
@@ -48,7 +52,7 @@ export default async function HomePage() {
       ).count ?? 0
     : 0;
 
-  const [program, open] = await Promise.all([loadActiveProgram(supabase, user.id), openWorkout(supabase, user.id)]);
+  const [program, open] = await Promise.all([loadActiveProgram(supabase, user.id, t), openWorkout(supabase, user.id)]);
   const next = program ? await nextProgramDay(supabase, user.id, program.days) : null;
   const last = next && !open ? await lastFinishedSession(supabase, user.id) : null;
   const advice = next ? restAdvice(last, dayMuscles(next)) : null;
@@ -76,11 +80,11 @@ export default async function HomePage() {
       now,
     });
   }
-  const tip = tipOfTheDay(now);
+  const tip = tipOfTheDay(now, tipsFor(await getLocale()).tips);
 
   // Din fremgang: pas i alt, træningstid i alt og løftet vægt de seneste 30 dage mod de 30 før,
   // plus næste milepæl, så man kan se, at man kommer videre
-  const history = await loadHistory(supabase, user.id);
+  const history = await loadHistory(supabase, user.id, t);
   const done = history.workouts;
   const { current, previous } = periodRanges("month", now);
   const hasRecent = done.some((w) => new Date(w.finished_at) > previous.from);
@@ -96,7 +100,7 @@ export default async function HomePage() {
     { icon: Clock, value: t.home.hoursValue(trainingHours(done)), label: t.home.statHours },
     {
       icon: Trophy,
-      value: volumeChange === null ? "–" : `${volumeChange > 0 ? "+" : ""}${volumeChange} %`,
+      value: volumeChange === null ? "–" : (volumeChange / 100).toLocaleString(t.intl, { style: "percent", signDisplay: "exceptZero" }),
       label: t.home.statVolume,
     },
   ];

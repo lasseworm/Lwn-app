@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { BackLink, Card } from "@/components/ui";
-import { tipCategoriesDa, tipsDa, type TipCategory } from "@/content/tips";
-import { t } from "@/i18n";
+import { tipsFor, type TipCategory } from "@/content/tips";
+import { getLocale, getT } from "@/i18n/server";
 
-export const metadata: Metadata = { title: t.tips.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.tips.title };
+}
 
 const ORDER: TipCategory[] = ["technique", "training", "recovery", "gym", "motivation"];
 
-export default function TipsPage() {
+export default async function TipsPage() {
+  const t = await getT();
+  const { tips, categories } = tipsFor(await getLocale());
   return (
     <main className="space-y-6">
       <BackLink href="/hjem" label={t.nav.home} />
@@ -17,19 +22,19 @@ export default function TipsPage() {
       </header>
 
       {/* Hurtig navigation mellem emner */}
-      <nav aria-label="Emner" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <nav aria-label={t.tips.topicsLabel} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {ORDER.map((c) => (
           <a key={c} href={`#${c}`} className="shrink-0 rounded-full border border-border px-3 py-2 text-sm font-semibold text-muted">
-            {tipCategoriesDa[c]}
+            {categories[c]}
           </a>
         ))}
       </nav>
 
       {ORDER.map((c) => (
         <section key={c} id={c} className="scroll-mt-6 space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-widest text-muted">{tipCategoriesDa[c]}</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-widest text-muted">{categories[c]}</h2>
           <ul className="space-y-3">
-            {tipsDa
+            {tips
               .filter((tip) => tip.category === c)
               .map((tip) => (
                 <li key={tip.id}>

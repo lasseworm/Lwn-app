@@ -52,14 +52,16 @@ export function nextValidWeight(current: number, s: WeightSettings): number | nu
   return validWeights(s).find((w) => w > roundKg(current)) ?? null;
 }
 
-/** Validering af brugerens indtastning. Returnerer en dansk fejltekst eller null. */
-export function validateWeightSettings(s: WeightSettings): string | null {
+export type WeightSettingsError = "step" | "extra" | "min" | "max" | "order";
+
+/** Validering af brugerens indtastning. Returnerer en fejlnøgle (tekst: t.equipment.weightErrors) eller null. */
+export function validateWeightSettings(s: WeightSettings): WeightSettingsError | null {
   const { weight_step_kg: step, extra_plate_kg: extra, min_weight_kg: min, max_weight_kg: max } = s;
   if (step == null) return null; // vægttrin er valgfrit (fx bænk, måtte)
-  if (!(step > 0) || step > 50) return "Vægttrin skal være mellem 0 og 50 kg.";
-  if (extra != null && (extra <= 0 || extra >= step)) return "Mellempladen skal være mindre end vægttrinnet.";
-  if (min != null && (min < 0 || min > 500)) return "Laveste vægt skal være mellem 0 og 500 kg.";
-  if (max != null && (max <= 0 || max > 1000)) return "Højeste vægt skal være mellem 0 og 1000 kg.";
-  if (min != null && max != null && max < min) return "Højeste vægt skal være større end laveste vægt.";
+  if (!(step > 0) || step > 50) return "step";
+  if (extra != null && (extra <= 0 || extra >= step)) return "extra";
+  if (min != null && (min < 0 || min > 500)) return "min";
+  if (max != null && (max <= 0 || max > 1000)) return "max";
+  if (min != null && max != null && max < min) return "order";
   return null;
 }

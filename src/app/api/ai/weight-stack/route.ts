@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { aiMode, aiModel } from "@/lib/ai/config";
 import { deletePhoto, isValidPhotoPath, loadPhoto } from "@/lib/ai/photo";
 import { hasWeightStackQuota, recordUsage } from "@/lib/ai/quota";
+import { getLocale } from "@/i18n/server";
 import { AiRefusedError, mockReadWeightStack, readWeightStack } from "@/lib/ai/recognize";
 
 /**
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
   if (!isValidPhotoPath(photoPath)) return NextResponse.json({ error: "invalid_path" }, { status: 400 });
 
   const mode = aiMode();
+  const locale = await getLocale();
   try {
     if (mode === "off") return NextResponse.json({ mode });
     if (!(await hasWeightStackQuota(user.id))) return NextResponse.json({ mode, quota: "exceeded" });
@@ -29,8 +31,8 @@ export async function POST(request: NextRequest) {
     let usage: { input_tokens: number; output_tokens: number } | null = null;
     const result =
       mode === "mock"
-        ? mockReadWeightStack()
-        : await readWeightStack(await loadPhoto(supabase, photoPath), (u) => (usage = u));
+        ? mockReadWeightStack(locale)
+        : await readWeightStack(await loadPhoto(supabase, photoPath), (u) => (usage = u), locale);
 
     await recordUsage({
       userId: user.id,

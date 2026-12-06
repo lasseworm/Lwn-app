@@ -2,21 +2,29 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/ui";
 import { safeNext } from "@/lib/safe-next";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
+import { LanguageToggle } from "@/components/language-switch";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: t.login.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.login.title };
+}
 
 export default async function LoginPage(props: PageProps<"/login">) {
+  const t = await getT();
   const sp = await props.searchParams;
   const next = safeNext(typeof sp.next === "string" ? sp.next : null);
   const error = typeof sp.error === "string" ? sp.error : null;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-8 pt-[max(2.5rem,env(safe-area-inset-top))]">
-      <Link href="/" aria-label={t.app.fullName}>
-        <Logo className="h-12" eager />
-      </Link>
+      <div className="flex items-center justify-between gap-4">
+        <Link href="/" aria-label={t.app.fullName}>
+          <Logo className="h-12" eager />
+        </Link>
+        <LanguageToggle />
+      </div>
 
       <h1 className="mt-12 text-3xl font-black tracking-tight">{t.login.title}</h1>
       <p className="mt-3 text-base text-muted">{t.login.intro}</p>

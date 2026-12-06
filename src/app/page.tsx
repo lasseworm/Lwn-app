@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { BookOpen, Dumbbell, TrendingUp, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/ui";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
+import { LanguageToggle } from "@/components/language-switch";
 
 // Hero-billedet vises kun, hvis public/images/hero.jpg findes (tjekkes ved build).
 const HERO_IMAGE = "/images/hero.jpg";
@@ -16,7 +17,8 @@ const FEATURE_ICONS: Record<string, LucideIcon> = {
   progress: TrendingUp,
 };
 
-export default function WelcomePage() {
+export default async function WelcomePage() {
+  const t = await getT();
   return (
     <div className="flex flex-1 flex-col">
       {/* ------------------------------------------------------------ Hero (mørk i både lys og mørk tilstand) */}
@@ -50,8 +52,9 @@ export default function WelcomePage() {
         )}
 
         <div className="mx-auto flex w-full max-w-6xl flex-col px-6 pb-14 pt-[max(1.5rem,env(safe-area-inset-top))] md:px-10 md:pb-24 md:pt-8">
-          <header>
+          <header className="flex items-center justify-between gap-4">
             <Logo onDark eager className="h-12 md:h-14" />
+            <LanguageToggle onDark />
           </header>
 
           <div className="max-w-xl pt-14 md:pt-24">

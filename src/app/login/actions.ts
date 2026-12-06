@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getOrigin } from "@/lib/origin";
 import { safeNext } from "@/lib/safe-next";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 
 export type LoginState =
   | { status: "idle" }
@@ -18,6 +18,7 @@ function callbackUrl(origin: string, next: string) {
 }
 
 export async function sendMagicLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const t = await getT();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const next = safeNext(String(formData.get("next") ?? ""));
 

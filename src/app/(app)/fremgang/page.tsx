@@ -16,15 +16,19 @@ import {
   summarize,
   type PeriodKey,
 } from "@/lib/training/stats";
-import { t } from "@/i18n";
+import { getT } from "@/i18n/server";
 
-export const metadata: Metadata = { title: t.progress.title };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t.progress.title };
+}
 
 const PERIODS: PeriodKey[] = ["week", "month", "half", "year"];
-const fmtKg = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 1 });
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("da-DK", { day: "numeric", month: "short" });
+const fmtKg = (intl: string, n: number) => n.toLocaleString(intl, { maximumFractionDigits: 1 });
+const fmtDate = (intl: string, iso: string) => new Date(iso).toLocaleDateString(intl, { day: "numeric", month: "short" });
 
 export default async function ProgressPage(props: PageProps<"/fremgang">) {
+  const t = await getT();
   const sp = await props.searchParams;
   const period: PeriodKey = PERIODS.includes(sp.periode as PeriodKey) ? (sp.periode as PeriodKey) : "month";
   const { supabase, user } = await requireUser();
@@ -33,7 +37,7 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
   const [{ data: profile }, { data: firstProgram }, history] = await Promise.all([
     supabase.from("profiles").select("sessions_per_week").eq("id", user.id).maybeSingle(),
     supabase.from("programs").select("generated_at").eq("user_id", user.id).order("generated_at").limit(1).maybeSingle(),
-    loadHistory(supabase, user.id),
+    loadHistory(supabase, user.id, t),
   ]);
   const { workouts, sets, names } = history;
   const ach = computeAchievements(workouts, sets, now);
@@ -65,7 +69,7 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
   const cur = summarize(workouts, sets, current, profile?.sessions_per_week ?? null, plannedSince);
   const prev = summarize(workouts, sets, previous, profile?.sessions_per_week ?? null, plannedSince);
 
-  const recs = records(workouts, sets).sort((a, b) => (names.get(a.exercise_id) ?? "").localeCompare(names.get(b.exercise_id) ?? "", "da"));
+  const recs = records(workouts, sets).sort((a, b) => (names.get(a.exercise_id) ?? "").localeCompare(names.get(b.exercise_id) ?? "", t.intl));
   const fresh = new Set(recordsInRange(recs, current).map((r) => r.exercise_id));
 
   // Øvelser til grafen: flest pas først
@@ -79,7 +83,7 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
   const chartPoints = series.map((p) => ({
     date: p.date,
     value: bodyweight ? p.reps : (p.weight ?? 0),
-    label: bodyweight ? `${p.reps} reps` : `${fmtKg(p.weight ?? 0)} kg × ${p.reps}`,
+    label: bodyweight ? `${p.reps} reps` : `${fmtKg(t.intl, p.weight ?? 0)} kg × ${p.reps}`,
   }));
 
   const href = (q: Record<string, string>) => `/fremgang?${new URLSearchParams({ periode: period, ...(selected ? { ovelse: selected } : {}), ...q })}`;
@@ -119,7 +123,7 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
         {ach.improvements.length > 0 && (
           <ul className="mt-2 divide-y divide-border">
             {ach.improvements.slice(0, 6).map((imp) => {
-              const fmt = (x: { weight: number | null; reps: number }) => (imp.bodyweight ? `${x.reps} reps` : `${fmtKg(x.weight ?? 0)} kg`);
+              const fmt = (x: { weight: number | null; reps: number }) => (imp.bodyweight ? `${x.reps} reps` : `${fmtKg(t.intl, x.weight ?? 0)} kg`);
               return (
                 <li key={imp.exercise_id} className="flex items-center gap-3 px-5 py-3">
                   <span className="min-w-0 flex-1">
@@ -138,7 +142,7 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
       </Card>
 
       {/* Periodevalg */}
-      <nav aria-label="Periode" className="grid grid-cols-4 gap-1 rounded-2xl bg-surface p-1">
+      <nav aria-label={t.progress.periodLabel} className="grid grid-cols-4 gap-1 rounded-2xl bg-surface p-1">
         {PERIODS.map((p) => (
           <Link
             key={p}
@@ -159,7 +163,7 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
         <StatTile label={t.progress.sets} value={String(cur.sets)} delta={percentChange(cur.sets, prev.sets)} period={period} />
         <StatTile
           label={t.progress.volume}
-          value={cur.volumeKg >= 10_000 ? `${fmtKg(cur.volumeKg / 1000)} t` : `${cur.volumeKg.toLocaleString("da-DK")} kg`}
+          value={cur.volumeKg >= 10_000 ? `${fmtKg(t.intl, cur.volumeKg / 1000)} t` : `${cur.volumeKg.toLocaleString(t.intl)} kg`}
           delta={percentChange(cur.volumeKg, prev.volumeKg)}
           period={period}
         />
@@ -211,8 +215,8 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
                 <tbody>
                   {[...series].reverse().map((p) => (
                     <tr key={p.date} className="border-t border-border">
-                      <td className="py-1.5">{fmtDate(p.date)}</td>
-                      {!bodyweight && <td className="py-1.5 text-right">{fmtKg(p.weight ?? 0)} kg</td>}
+                      <td className="py-1.5">{fmtDate(t.intl, p.date)}</td>
+                      {!bodyweight && <td className="py-1.5 text-right">{fmtKg(t.intl, p.weight ?? 0)} kg</td>}
                       <td className="py-1.5 text-right">{p.reps}</td>
                     </tr>
                   ))}
@@ -245,11 +249,11 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
                 </span>
                 <span className="block text-sm text-muted">
                   {r.heaviest
-                    ? `${t.progress.heaviest}: ${fmtKg(r.heaviest.weight)} kg × ${r.heaviest.reps}`
+                    ? `${t.progress.heaviest}: ${fmtKg(t.intl, r.heaviest.weight)} kg × ${r.heaviest.reps}`
                     : `${t.progress.mostReps}: ${r.mostReps?.reps ?? 0}`}
                 </span>
               </span>
-              <span className="shrink-0 text-xs text-muted">{fmtDate((r.heaviest ?? r.mostReps)!.date)}</span>
+              <span className="shrink-0 text-xs text-muted">{fmtDate(t.intl, (r.heaviest ?? r.mostReps)!.date)}</span>
             </li>
           ))}
         </ul>
@@ -284,7 +288,7 @@ function MilestoneGrid({ title, milestones }: { title: string; milestones: Miles
   );
 }
 
-function StatTile({
+async function StatTile({
   label,
   value,
   hint,
@@ -299,6 +303,7 @@ function StatTile({
   deltaIsPoints?: boolean;
   period: PeriodKey;
 }) {
+  const t = await getT();
   const vs = t.progress.vsPrevious[period];
   const Icon = delta == null ? null : delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
   const text =

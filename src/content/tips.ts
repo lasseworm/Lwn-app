@@ -267,6 +267,65 @@ export const tipsDa: Tip[] = [
   },
 ];
 
+export const tipCategoriesEn: Record<TipCategory, string> = {
+  technique: "Technique",
+  training: "Training",
+  recovery: "Recovery",
+  gym: "At the gym",
+  motivation: "Motivation",
+};
+
+/** English titles and texts, keyed by the same id as the Danish tips (same order and categories) */
+const EN: Record<string, { title: string; text: string }> = {
+  "technique-first": { title: "Technique before weight", text: "Learn the movement with a light weight. The weight will go up once the technique is in place – the progression takes care of that." },
+  tempo: { title: "Calm tempo", text: "Lower the weight over 2–3 seconds and lift it under control. Avoid swinging or throwing the weight." },
+  "mind-muscle": { title: "Feel the muscle", text: "Think about the muscle you're training while you lift. It helps you feel that it's the one doing the work." },
+  range: { title: "Use the full movement", text: "Go as far in the movement as you can control without discomfort. Small, fast half reps usually give less benefit." },
+  breathing: { title: "Breathe out when it's heavy", text: "Breathe out during the heavy part of the lift and in during the light part. Don't hold your breath through the whole set." },
+  "adjust-machine": { title: "Adjust the machine every time", text: "Adjust the seat and pads before you start – even if you used the machine last time. The right setting makes the exercise both safer and more effective. See the instructions for the machine." },
+  "stable-start": { title: "Find a stable starting position", text: "Sit or stand stably with your feet on the floor and your back against the backrest before you start lifting." },
+  "no-lockout": { title: "Don't lock your joints", text: "Extend your arms and legs almost fully, but avoid locking your elbows and knees at the end. That keeps the load in the muscles." },
+  "neutral-back": { title: "Keep your back neutral", text: "Keep your back in its natural position – neither rounded nor arched. This matters especially in the leg press, rows and back exercises." },
+  "control-return": { title: "Control the way back", text: "Don't let the weight drop onto the stack. The calm way back is an important part of the exercise – not a break." },
+  grip: { title: "Firm but relaxed grip", text: "Hold the handles without squeezing harder than needed. A tense grip tightens your neck and shoulders unnecessarily." },
+  "reps-in-reserve": { title: "Stop with a little in reserve", text: "End the set when you have about 1–2 good reps left. You don't need to push all the way to your limit to get stronger." },
+  rest: { title: "Rest between sets", text: "Rest 1–2 minutes between sets – a little longer on the big exercises like the leg press and chest press." },
+  "warm-up": { title: "Warm up", text: "Start with a few minutes of light cardio and a light set of the first exercise. You can switch on warm-up sets under Profile." },
+  "big-first": { title: "Big exercises first", text: "The programme starts with exercises that use many muscles at once. Keep the order so you do them while you have the most energy." },
+  "small-steps": { title: "Small steps are progress", text: "One more rep or one weight step up is progress. Over weeks and months, the small steps add up to a lot." },
+  "use-alternatives": { title: "Replace instead of skipping", text: "If you don't like an exercise, use \"Find alternative\" instead of skipping it. That way the muscle still gets trained." },
+  "log-honestly": { title: "Log honestly", text: "Record the reps you actually did with good technique. Then the progression will be right next time." },
+  plateau: { title: "When it feels heavy", text: "Everyone has days when there's no progress. Tap \"Progression didn't work\" and you'll repeat your last good level next time." },
+  "rest-days": { title: "Rest days between sessions", text: "Muscles need time to recover. Ideally take a rest day between two full-body sessions – especially at the start." },
+  "after-break": { title: "After a break", text: "If you've taken a break, start a little lighter and build up again. The app suggests a lighter weight itself after more than two weeks." },
+  cardio: { title: "Cardio is a good supplement", text: "Walking, cycling or rowing a few times a week complements strength training well – for both heart and mood." },
+  recovery: { title: "Muscles are built while you rest", text: "Sleep and food are part of training. Sleep well, and spread protein over the day's meals." },
+  "soreness-vs-pain": { title: "Soreness is normal – pain is not", text: "A little soreness the day after is completely normal, especially at the start. Sharp or persistent pain is a signal to stop and seek a professional assessment." },
+  water: { title: "Drink water", text: "Bring a water bottle and take a sip between sets." },
+  "eat-before": { title: "Eat a little beforehand", text: "A light meal 1–3 hours before training gives you energy. Avoid training completely hungry if you easily get dizzy." },
+  protein: { title: "Protein from several sources", text: "Dairy products, eggs, fish, meat, beans and lentils all provide protein. Spread it over the day's meals." },
+  sleep: { title: "Get enough sleep", text: "Most adults do best with 7–9 hours of sleep. It helps recovery, energy and motivation." },
+  sick: { title: "Take a break when you're ill", text: "If you have a fever or feel ill, stay at home. Come back when you're well – your progression will wait for you." },
+  wipe: { title: "Wipe down the machine", text: "Wipe the seat and handles after use. Your fellow gym-goers will appreciate it." },
+  "rack-weights": { title: "Put the weights back", text: "Return dumbbells and plates after use so the next person can find them – and nobody trips over them." },
+  "share-machine": { title: "Share the machine", text: "If the machine is taken, ask if you can take turns between sets, or tap \"Machine is taken\" to find an alternative." },
+  "ask-staff": { title: "Ask the staff", text: "If you're unsure about a machine, ask an instructor. That's what they're there for – and no question is stupid." },
+  "quiet-hours": { title: "Avoid the rush hour", text: "If the gym is busy, it can pay off to train outside the busiest times, e.g. early in the morning or late in the evening." },
+  shoes: { title: "Stable shoes", text: "Wear closed shoes with a firm sole. Very soft running shoes can make you less stable, e.g. in the leg press." },
+  consistency: { title: "Consistency beats everything", text: "The most important thing is to show up. Two sessions a week, every week, gives more than four sessions in one week followed by a long break." },
+  "fixed-time": { title: "Give training a fixed time", text: "Put training in your calendar as an appointment with yourself. A fixed time makes it easier to stick to the habit." },
+  "see-progress": { title: "See how far you've come", text: "Look under Progress now and then. It's motivating to see how your weights and reps have increased." },
+  "short-session": { title: "A short session counts too", text: "On a busy day, a short session is better than none. Do the first exercises and go home with a clear conscience." },
+  "compare-yourself": { title: "Compare yourself with yourself", text: "Everyone starts somewhere. Measure your progress against yourself a month ago – not against others in the gym." },
+};
+
+export const tipsEn: Tip[] = tipsDa.map((tip) => ({ ...tip, ...(EN[tip.id] ?? {}) }));
+
+/** Tips and category names in the given language */
+export function tipsFor(locale: "da" | "en"): { tips: Tip[]; categories: Record<TipCategory, string> } {
+  return locale === "en" ? { tips: tipsEn, categories: tipCategoriesEn } : { tips: tipsDa, categories: tipCategoriesDa };
+}
+
 /** Dagens tip: skifter ved midnat dansk tid og er det samme for alle medlemmer den dag */
 export function tipOfTheDay(date: Date, tips: Tip[] = tipsDa, timeZone = "Europe/Copenhagen"): Tip {
   // Kalenderdato i Danmark (YYYY-MM-DD), uanset serverens tidszone
