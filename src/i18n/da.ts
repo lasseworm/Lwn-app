@@ -2,8 +2,9 @@
 export const da = {
   app: {
     name: "LWN",
+    // Sloganet er engelsk på alle sprog (en del af logoet)
     fullName: "Learn. Workout. Never Quit.",
-    tagline: "Your Gym. Your Equipment. Your Progress.",
+    tagline: "Dit center. Dit udstyr. Din fremgang.",
     description:
       "Træningsprogram bygget på de maskiner, der faktisk står i dit center – med automatisk progression.",
   },
@@ -17,19 +18,19 @@ export const da = {
     features: [
       {
         key: "learn",
-        title: "LEARN",
+        title: "LÆR",
         text: "Lær øvelser, maskiner og korrekt teknik.",
         benefit: "Vejledning til hver maskine",
       },
       {
         key: "start",
-        title: "GET STARTED",
+        title: "KOM I GANG",
         text: "Få et program, der passer til udstyret i dit eget center.",
         benefit: "Bygget på udstyret i dit eget center",
       },
       {
         key: "progress",
-        title: "KEEP PROGRESSING",
+        title: "BLIV BEDRE",
         text: "Følg din udvikling.",
         benefit: "Automatisk progression – gratis",
       },

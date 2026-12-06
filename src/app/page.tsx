@@ -83,7 +83,7 @@ export default function WelcomePage() {
         </div>
       </section>
 
-      {/* ------------------------------------------------------------ Learn / Get started / Keep progressing */}
+      {/* ------------------------------------------------------------ Lær / Kom i gang / Bliv bedre */}
       <section className="mx-auto w-full max-w-6xl px-6 py-14 md:px-10 md:py-20">
         <ul className="grid gap-4 md:grid-cols-3 md:gap-6">
           {t.welcome.features.map((f) => {

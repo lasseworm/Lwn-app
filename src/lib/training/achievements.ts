@@ -66,7 +66,7 @@ function better(a: { weight: number | null; reps: number }, b: { weight: number 
 /** Dato (YYYY-MM-DD) i dansk tid, så en sen søndagsaften ikke tæller i næste uge */
 const localDay = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" });
 
-/** Ugenummer som antal hele uger siden en fast mandag (1970-01-05) */
+/** Ugenummer (mandag–søndag i dansk tid) som antal hele uger siden en fast mandag (1970-01-05) */
 export function weekIndex(iso: string): number {
   const [y, m, d] = localDay(iso).split("-").map(Number);
   const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1970, 0, 5)) / 86_400_000);

@@ -105,6 +105,13 @@ describe("weekStreaks", () => {
     expect(weekIndex(monday) - weekIndex(sunday)).toBe(1);
     expect(weekIndex("2026-11-23T08:00:00Z")).toBe(weekIndex(sunday));
   });
+
+  it("ugen går mandag til søndag i dansk tid, også i sommertid", () => {
+    // Søndag 28. juni 23:30 dansk sommertid = 21:30 UTC; mandag 00:30 = 22:30 UTC
+    expect(weekIndex("2026-06-28T22:30:00Z") - weekIndex("2026-06-28T21:30:00Z")).toBe(1);
+    // Mandag 00:30 og søndag 23:30 samme uge hører sammen
+    expect(weekIndex("2026-06-22T00:30:00+02:00")).toBe(weekIndex("2026-06-28T23:30:00+02:00"));
+  });
 });
 
 describe("nextMilestone", () => {
