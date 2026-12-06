@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui";
 import { requireUser } from "@/lib/gyms";
+import { proVisibleFor } from "@/lib/pro-access";
 import { signOut } from "@/app/login/actions";
 import { t } from "@/i18n";
 import { OnboardingForm } from "../onboarding/onboarding-form";
@@ -14,6 +15,9 @@ export const metadata: Metadata = { title: t.profile.title };
 export default async function ProfilePage(props: PageProps<"/profil">) {
   const sp = await props.searchParams;
   const { supabase, user } = await requireUser();
+  // Pro er skjult under testen – men den, der har et abonnement, skal altid kunne administrere det
+  const { data: sub } = await supabase.from("subscriptions").select("status").maybeSingle();
+  const showPro = proVisibleFor(user.email) || !!sub;
 
   const [{ data: profile }, { data: prefs }, { data: gyms }] = await Promise.all([
     supabase.from("profiles").select("display_name, experience_level, goal, sessions_per_week, warmup_enabled, active_gym_id").eq("id", user.id).maybeSingle(),
@@ -126,9 +130,11 @@ export default async function ProfilePage(props: PageProps<"/profil">) {
         <h2 className="text-xl font-bold">{t.profile.more}</h2>
         <Card className="p-0">
           <ul className="divide-y divide-border">
-            <li>
-              <NavRow href="/pro" label={t.pro.title} />
-            </li>
+            {showPro && (
+              <li>
+                <NavRow href="/pro" label={t.pro.title} />
+              </li>
+            )}
             <li>
               <NavRow href="/tips" label={t.tips.title} />
             </li>

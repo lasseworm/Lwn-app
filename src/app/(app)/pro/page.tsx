@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { BackLink, Button, Card } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/i18n";
+import { proVisibleFor } from "@/lib/pro-access";
 import { openPortal, startCheckout } from "./actions";
 
 export const metadata: Metadata = { title: t.pro.title };
@@ -20,6 +21,7 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
     supabase.from("subscriptions").select("status, current_period_end, cancel_at_period_end").maybeSingle(),
     supabase.from("plan_limits").select("plan, feature, period, max_uses"),
   ]);
+  if (!sub && !proVisibleFor(user.email)) notFound();
 
   const isPro = !!sub && ["active", "trialing"].includes(sub.status);
   const hasCustomer = !!sub && sub.status !== "inactive";
