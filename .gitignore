@@ -44,3 +44,7 @@ next-env.d.ts
 # supabase lokalt
 supabase/.temp
 supabase/.branches
+
+# service worker – bygges af scripts/build-sw.mjs
+/public/sw.js
+/public/sw.js.map
