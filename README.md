@@ -180,6 +180,12 @@ Uden site key i Vercel vises intet tjek, og login virker som før. Slår du det 
 
 ---
 
+## Service worker (PWA)
+
+`public/sw.js` bygges af `scripts/build-sw.mjs` (esbuild af `src/app/sw.ts`) automatisk før `next build` og `next dev`. Den er en statisk fil og genereres – derfor står den i `.gitignore`. Forhåndscachen indeholder kun ikoner og logoer; Next' egne filer caches ved brug. Sider og data går altid til netværket.
+
+---
+
 ## Backup (ugentlig)
 
 `.github/workflows/db-backup.yml` tager hver mandag kl. 03:17 UTC et dump af databasen (`public` og `auth`) med `pg_dump` 17, krypterer det med AES-256 og gemmer det som et GitHub Actions-artefakt i 90 dage. Repoet er offentligt, så dumpet krypteres **før** det gemmes. Fotos i Storage er ikke med.

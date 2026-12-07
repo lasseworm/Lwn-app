@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang={locale} className={`${inter.variable} ${heading.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
-        <SerwistProvider swUrl="/serwist/sw.js" disable={process.env.NODE_ENV === "development"}>
+        <SerwistProvider swUrl="/sw.js" disable={process.env.NODE_ENV === "development"}>
           <I18nProvider locale={locale}>{children}</I18nProvider>
         </SerwistProvider>
       </body>
