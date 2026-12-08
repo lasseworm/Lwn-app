@@ -34,15 +34,18 @@ const cand = (id: string, category: Category, extra: Partial<Candidate> = {}): C
 });
 
 const gym: Candidate[] = [
-  cand("legpress", "ben"),
-  cand("legext", "ben"),
-  cand("legcurl", "ben"),
-  cand("chest", "skub"),
-  cand("shoulder", "skub"),
-  cand("row", "traek"),
-  cand("lat", "traek"),
-  cand("crunch", "core"),
-  cand("plank", "core"),
+  cand("legpress", "ben", { ease: 0 }),
+  cand("legext", "ben", { ease: 0 }),
+  cand("legcurl", "ben", { ease: 0 }),
+  cand("chest", "skub", { ease: 0 }),
+  cand("shoulder", "skub", { ease: 0 }),
+  cand("row", "traek", { ease: 0 }),
+  cand("lat", "traek", { ease: 0 }),
+  cand("crunch", "core", { ease: 0 }),
+  cand("plank", "core", { ease: 0 }),
+  cand("smith_squat", "ben", { ease: 2 }),
+  cand("cable_fly", "skub", { ease: 2 }),
+  cand("cable_row", "traek", { ease: 2 }),
   cand("abroller", "core", { beginnerFriendly: false }),
   cand("db_press", "skub", { isFreeWeight: true }),
 ];
@@ -79,6 +82,7 @@ describe("planVisit", () => {
     const sw: Record<string, StartWeight> = {
       "row|eq-row": { value: 20, confidence: "foreloebig" },
       "lat|eq-lat": { value: 20, confidence: "bekraeftet" },
+      "cable_row|eq-cable_row": { value: 20, confidence: "bekraeftet" },
     };
     for (let seed = 1; seed < 20; seed++) {
       const plan = planVisit({ candidates: gym, visit: 3, startWeights: sw, lastVisit: [], random: seeded(seed) });
@@ -113,8 +117,25 @@ describe("planVisit", () => {
     expect(planVisit({ candidates: small, visit: 2, startWeights: {}, lastVisit: [], random: seeded(1) }).map((p) => p.category)).toContain("core");
   });
 
+  it("besøg 1: kun maskiner man sidder i – ingen kabel eller Smith-maskine", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const plan = planVisit({ candidates: gym, visit: 1, startWeights: {}, lastVisit: [], random: seeded(seed) });
+      expect(plan.some((p) => ["smith_squat", "cable_fly", "cable_row"].includes(p.exerciseId))).toBe(false);
+    }
+  });
+
+  it("kabel og Smith kommer først, når de nemme maskiner er prøvet", () => {
+    const plan2 = planVisit({ candidates: gym, visit: 2, startWeights: { "legpress|eq-legpress": { value: 40, confidence: "foreloebig" } }, lastVisit: ["legpress"], random: seeded(5) });
+    expect(plan2.some((p) => ["smith_squat", "cable_fly", "cable_row"].includes(p.exerciseId))).toBe(false);
+  });
+
+  it("besøg 1 uden siddende maskine i en kategori: tager det, der er", () => {
+    const g = [cand("legpress", "ben", { ease: 0 }), cand("cable_fly", "skub", { ease: 2 }), cand("row", "traek", { ease: 0 })];
+    expect(planVisit({ candidates: g, visit: 1, startWeights: {}, lastVisit: [], random: seeded(1) }).map((p) => p.exerciseId)).toContain("cable_fly");
+  });
+
   it("ben/skub/træk: maskiner før kropsvægt med samme prioritet", () => {
-    const g = [cand("bridge", "ben", { bodyweight: true }), cand("legpress", "ben"), cand("chest", "skub"), cand("row", "traek"), cand("plank", "core", { bodyweight: true })];
+    const g = [cand("bridge", "ben", { bodyweight: true, ease: 1 }), cand("legpress", "ben", { ease: 0 }), cand("chest", "skub", { ease: 0 }), cand("row", "traek", { ease: 0 }), cand("plank", "core", { bodyweight: true, ease: 0 })];
     for (let seed = 1; seed < 15; seed++) {
       const plan = planVisit({ candidates: g, visit: 1, startWeights: {}, lastVisit: [], random: seeded(seed) });
       expect(plan[0].exerciseId).toBe("legpress");
