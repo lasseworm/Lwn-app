@@ -16,6 +16,7 @@ import { loadOnboarding, loadStartWeightRows, loadStartWeights, parsePlan, swKey
 import { ONBOARDING } from "@/lib/training/onboarding";
 import { StartWeightList } from "@/components/start-weights";
 import { testWeekSets } from "@/lib/training/blocks";
+import { comebackFor, daysSince, SHORT_SESSION, shortSelection } from "@/lib/training/comeback";
 import { blockComparison, loadActiveBlock } from "@/lib/training/block-data";
 import { WorkoutSession, type SessionItem, type AltOption, type LoggedSet } from "./workout-session";
 
@@ -34,7 +35,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
 
   const { data: workout } = await supabase
     .from("workouts")
-    .select("id, gym_id, program_day_id, finished_at, kind, onboarding_visit, onboarding_plan, program_days(name)")
+    .select("id, gym_id, program_day_id, finished_at, kind, is_short_session, started_at, onboarding_visit, onboarding_plan, program_days(name)")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -47,7 +48,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   if (workout.finished_at && isOnboarding)
     return <OnboardingSummary workoutId={workout.id} visit={workout.onboarding_visit ?? 1} plan={parsePlan(workout.onboarding_plan)} completed={onb?.status === "completed"} />;
   if (workout.finished_at)
-    return <Summary workout={{ id: workout.id, finished_at: workout.finished_at, kind: workout.kind }} title={dayName(t, workout.program_days?.name ?? "")} />;
+    return <Summary workout={{ id: workout.id, finished_at: workout.finished_at, kind: workout.kind, short: workout.is_short_session }} title={dayName(t, workout.program_days?.name ?? "")} />;
 
   const [catalog, equipment, preferences, { data: planRows }, { data: progressRows }, { data: logged }, { data: profile }] =
     await Promise.all([
@@ -68,6 +69,20 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
       supabase.from("profiles").select("warmup_enabled").eq("id", user.id).maybeSingle(),
     ]);
   const startWeights = isOnboarding ? await loadStartWeights(supabase, user.id) : {};
+  // Comeback: dage siden sidste afsluttede træning før denne
+  const startedAt = workout.started_at;
+  const { data: lastDone } = isOnboarding || !startedAt
+    ? { data: null }
+    : await supabase
+        .from("workouts")
+        .select("finished_at")
+        .eq("user_id", user.id)
+        .not("finished_at", "is", null)
+        .lt("finished_at", startedAt)
+        .order("finished_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+  const comeback = isOnboarding || !startedAt ? null : comebackFor(daysSince(lastDone?.finished_at, new Date(startedAt)));
 
   const catalogById = new Map(catalog.map((e) => [e.id, e]));
   const STATUS_RANK: Record<string, number> = { verified: 0, pending: 1, disputed: 2 };
@@ -159,6 +174,13 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
     });
   }
 
+  // Kort træning: 3 øvelser (helst ben, skub, træk) × 2 sæt
+  if (workout.is_short_session && !isOnboarding) {
+    const keep = new Set(shortSelection(items.filter((i) => !i.initiallySkipped).map((i) => ({ ...i, category: catalogById.get(i.option.exerciseId)?.movement_category }))).map((i) => i.key));
+    for (let i = items.length - 1; i >= 0; i--) if (!keep.has(items[i].key)) items.splice(i, 1);
+    for (const it of items) it.plan = { ...it.plan, sets: Math.min(it.plan.sets, SHORT_SESSION.sets) };
+  }
+
   // Alternativ-pulje: alt i kataloget, som centret har udstyr til, og som ikke er udeladt
   const pool = catalog
     .filter((e) => !preferences[e.id]?.excluded)
@@ -182,6 +204,9 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
     <WorkoutSession
       workoutId={workout.id}
       title={isOnboarding ? visitTitle : dayName(t, workout.program_days?.name ?? "")}
+      key={workout.is_short_session ? "short" : "full"}
+      comeback={comeback}
+      short={isOnboarding ? null : { active: workout.is_short_session, suggested: comeback?.level === 2 }}
       notice={workout.kind === "test" ? { title: t.blocks.testWeekTitle, text: t.blocks.testWeek } : null}
       onboarding={isOnboarding ? { estimates: Object.fromEntries(Object.entries(startWeights).map(([k, v]) => [k, v.value])) } : null}
       items={items}
@@ -193,12 +218,12 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   );
 }
 
-async function Summary({ workout, title }: { workout: { id: string; finished_at: string; kind: string }; title: string }) {
+async function Summary({ workout, title }: { workout: { id: string; finished_at: string; kind: string; short: boolean }; title: string }) {
   const t = await getT();
   const workoutId = workout.id;
   const { supabase, user } = await requireUser();
   const history = await loadHistory(supabase, user.id, t);
-  const ach = computeAchievements(history.workouts, history.sets, new Date());
+  const ach = computeAchievements(history.workouts, history.sets);
   const highlights = workoutHighlights(ach, workout);
   const next = nextMilestone(ach);
   // Øvelser, man laver for første gang i dag: de bliver udgangspunkt, ikke rekorder
@@ -238,6 +263,7 @@ async function Summary({ workout, title }: { workout: { id: string; finished_at:
           {t.workout.summaryTitle}
         </h1>
         <p className="mt-2 text-base text-muted">{t.workout.summaryIntro(done.length)}</p>
+        {workout.short && <p className="mt-2 text-lg font-semibold">{t.more.shortDone}</p>}
       </header>
 
       {/* Rekorder slået i dag */}

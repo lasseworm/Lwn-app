@@ -517,6 +517,28 @@ export const en: Dictionary = {
     roadmapWeeks: (w: number) => `${w} training weeks`,
     current: "Now",
   },
+  more: {
+    shortButton: "Short on time today?",
+    shortText: "15–20 minutes with the essentials. It counts in full.",
+    shortSuggested: "Suggestion: start with a short workout today.",
+    shortActive: "Short workout: 3 exercises × 2 sets. It counts in full.",
+    shortUndo: "Do the full workout after all",
+    shortDone: "Well done! A short workout is far better than no workout.",
+    comeback1: "Welcome back! We'll start a little lighter today.",
+    comeback2: "Great to see you again. We'll ease back in calmly.",
+    comebackNote: (pct: number) => `Weights are ${pct}% lower today.`,
+    knowledgeTitle: "Good to know",
+    knowledge: [
+      "Even one workout a week gives measurable progress when you're new.",
+      "What matters isn't the perfect week, but keeping going over time.",
+      "A short visit counts. 15 minutes is always better than 0.",
+      "Taken a break? Completely normal. Your body remembers more than you think.",
+      "Progress comes in waves. Some weeks move fast, others stand still.",
+    ],
+    statTotal: "Workouts in total",
+    statWeeks: "Training weeks",
+    statBlock: "In this block",
+  },
   pro: {
     title: "LWN Pro",
     lead: "Setting up your gym, starter programmes and logging are free. Pro adds a personal AI coach on top.",
@@ -593,7 +615,7 @@ export const en: Dictionary = {
             : `${target} records`
           : kind === "volume"
             ? `${(target / 1000).toLocaleString("en-GB")} tonnes lifted`
-            : `${target} weeks in a row`,
+            : `${target} training weeks`,
     how: (kind: string, target: number) =>
       kind === "sessions"
         ? target === 1
@@ -605,7 +627,7 @@ export const en: Dictionary = {
             : `Beat your own records ${target} times.`
           : kind === "volume"
             ? `Lift ${(target / 1000).toLocaleString("en-GB")} tonnes in total (weight × reps).`
-            : `Train at least once a week for ${target} weeks in a row.`,
+            : `Train in ${target} different weeks. Weeks off never count against you.`,
     progress: (kind: string, current: number, target: number) => {
       const n = (v: number) => v.toLocaleString("en-GB", { maximumFractionDigits: 1 });
       if (kind === "volume") return `${n(current / 1000)} of ${n(target / 1000)} tonnes`;
@@ -614,8 +636,6 @@ export const en: Dictionary = {
     },
     reachedOn: (date: string) => `Reached ${date}`,
     notYet: "Not reached yet",
-    streak: "Weeks in a row",
-    streakBest: (n: number) => `Best: ${n}`,
     records: "Records beaten",
     sinceStart: "Since you started",
     sinceStartHint: "Your heaviest set the first time vs your best now.",

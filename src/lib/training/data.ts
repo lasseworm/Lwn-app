@@ -130,6 +130,8 @@ export async function nextProgramDay<T extends { id: string }>(supabase: Db, use
     .select("program_day_id")
     .eq("user_id", userId)
     .not("finished_at", "is", null)
+    // En kort træning flytter ikke rækkefølgen: næste gang kommer den fulde træning igen
+    .eq("is_short_session", false)
     .in(
       "program_day_id",
       days.map((d) => d.id),

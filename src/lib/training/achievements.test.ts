@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeAchievements, nextMilestone, weekIndex, weekStreaks, workoutHighlights } from "./achievements";
+import { computeAchievements, nextMilestone, weekIndex, workoutHighlights } from "./achievements";
 import type { SetRow, WorkoutRow } from "./stats";
 
 const set = (workout_id: string, exercise_id: string, weight_kg: number | null, reps: number, extra: Partial<SetRow> = {}): SetRow => ({
@@ -14,7 +14,6 @@ const set = (workout_id: string, exercise_id: string, weight_kg: number | null, 
 
 // Onsdage kl. 17 UTC, én uge mellem hver
 const wed = (week: number) => new Date(Date.UTC(2026, 9, 7 + week * 7, 17)).toISOString();
-const NOW = new Date(Date.UTC(2026, 9, 7 + 3 * 7, 20)); // samme uge som pas 3
 
 const workouts: WorkoutRow[] = [
   { id: "w0", finished_at: wed(0) },
@@ -38,7 +37,7 @@ const sets: SetRow[] = [
 ];
 
 describe("computeAchievements", () => {
-  const a = computeAchievements(workouts, sets, NOW);
+  const a = computeAchievements(workouts, sets);
 
   it("tæller pas, rekorder og løftet vægt (uden opvarmning og ufuldførte sæt)", () => {
     expect(a.totals.sessions).toBe(4);
@@ -72,30 +71,23 @@ describe("computeAchievements", () => {
     expect(ton.achievedAt).toBe(wed(3)); // 710 kg efter tre pas, 1070 kg efter fire
   });
 
-  it("tæller uger i træk", () => {
-    expect(a.streak).toEqual({ current: 4, best: 4 });
-    expect(a.milestones.find((m) => m.kind === "streak" && m.target === 4)!.achievedAt).toBe(wed(3));
-    expect(a.milestones.find((m) => m.kind === "streak" && m.target === 8)!.achievedAt).toBeNull();
+  it("tæller træningsuger i alt", () => {
+    expect(a.weeks).toBe(4);
+    expect(a.milestones.find((m) => m.kind === "weeks" && m.target === 4)!.achievedAt).toBe(wed(3));
+    expect(a.milestones.find((m) => m.kind === "weeks" && m.target === 8)!.achievedAt).toBeNull();
   });
 
   it("finder det enkelte pas' højdepunkter", () => {
     const h = workoutHighlights(a, workouts[3]);
     expect(h.records.map((r) => r.exercise_id)).toEqual(["plank"]);
-    expect(h.milestones.map((m) => `${m.kind}:${m.target}`)).toEqual(["volume:1000", "streak:4"]);
+    expect(h.milestones.map((m) => `${m.kind}:${m.target}`)).toEqual(["volume:1000", "weeks:4"]);
   });
 });
 
-describe("weekStreaks", () => {
-  it("en igangværende uge uden pas bryder ikke rækken endnu", () => {
-    const nextWeek = new Date(Date.UTC(2026, 9, 7 + 4 * 7 + 1, 12)); // torsdag ugen efter sidste pas
-    expect(weekStreaks(workouts.map((w) => w.finished_at), nextWeek).current).toBe(4);
-  });
-
-  it("en hel uge uden pas nulstiller", () => {
-    const later = new Date(Date.UTC(2026, 9, 7 + 5 * 7 + 1, 12));
-    const s = weekStreaks(workouts.map((w) => w.finished_at), later);
-    expect(s.current).toBe(0);
-    expect(s.best).toBe(4);
+describe("weekIndex", () => {
+  it("en pause nulstiller ikke træningsugerne", () => {
+    const later = { id: "w9", finished_at: "2027-03-03T17:00:00Z" } as WorkoutRow;
+    expect(computeAchievements([...workouts, later], []).weeks).toBe(5);
   });
 
   it("søndag aften i dansk tid hører til samme uge", () => {
@@ -116,13 +108,13 @@ describe("weekStreaks", () => {
 
 describe("nextMilestone", () => {
   it("en ny bruger har første pas som næste mål", () => {
-    const n = nextMilestone(computeAchievements([], [], NOW))!;
+    const n = nextMilestone(computeAchievements([], []))!;
     expect(n.milestone).toMatchObject({ kind: "sessions", target: 1 });
     expect(n.progress).toBe(0);
   });
 
   it("vælger den milepæl, man er tættest på, målt inden for trinnet", () => {
-    const n = nextMilestone(computeAchievements(workouts, sets, NOW))!;
+    const n = nextMilestone(computeAchievements(workouts, sets))!;
     // pas 4 af 5 (trin 1→5: 75 %), rekorder 3 af 5 (trin 1→5: 50 %), uger 4 af 8 (0 %), 10 t (under 1 %)
     expect(n.milestone).toMatchObject({ kind: "sessions", target: 5 });
     expect(n.progress).toBeCloseTo(0.75);

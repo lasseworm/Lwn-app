@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/gyms";
 import { loadCatalog, loadGymEquipment, loadPreferences } from "@/lib/training/data";
 import { loadTypeFor } from "@/lib/training/generator";
 import { testWeekSets } from "@/lib/training/blocks";
+import { comebackFor, comebackWeight, daysSince, SHORT_SESSION } from "@/lib/training/comeback";
 import { evaluate, prescribe, repStepFor, type PerformedSet, type ProgressState } from "@/lib/training/progression";
 import { afterVisit, estimateFromSets, mergeEstimate, valueKind, type Category, type Feedback } from "@/lib/training/onboarding";
 import { loadOnboarding, loadStartWeights, onboardingCandidates, swKey } from "@/lib/training/onboarding-data";
@@ -19,7 +20,7 @@ async function ownOpenWorkout(workoutId: string) {
   if (!isUuid(workoutId)) return null;
   const { data } = await supabase
     .from("workouts")
-    .select("id, gym_id, program_day_id, finished_at, kind")
+    .select("id, gym_id, program_day_id, finished_at, kind, is_short_session, started_at")
     .eq("id", workoutId)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -106,6 +107,32 @@ export async function savePreference(input: {
 
 const FEEDBACK: Feedback[] = ["let", "passende", "tung"];
 
+/** "Kort tid i dag?": 3 øvelser × 2 sæt – kun før der er logget sæt */
+export async function setShortSession(workoutId: string, short: boolean): Promise<{ ok: true } | { error: string }> {
+  const ctx = await ownOpenWorkout(workoutId);
+  if (!ctx || ctx.workout.kind === "onboarding") return { error: "invalid" };
+  const { count } = await ctx.supabase.from("workout_sets").select("id", { count: "exact", head: true }).eq("workout_id", workoutId);
+  if ((count ?? 0) > 0) return { error: "started" };
+  const { error } = await ctx.supabase.from("workouts").update({ is_short_session: short }).eq("id", workoutId);
+  if (error) return { error: error.message };
+  revalidatePath(`/traening/${workoutId}`);
+  return { ok: true };
+}
+
+/** Dage siden sidste afsluttede træning før denne – til comeback efter pause */
+async function comebackOf(ctx: NonNullable<Awaited<ReturnType<typeof ownOpenWorkout>>>) {
+  const { data: last } = await ctx.supabase
+    .from("workouts")
+    .select("finished_at")
+    .eq("user_id", ctx.user.id)
+    .not("finished_at", "is", null)
+    .lt("finished_at", ctx.workout.started_at ?? new Date().toISOString())
+    .order("finished_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return comebackFor(daysSince(last?.finished_at, new Date(ctx.workout.started_at ?? Date.now())));
+}
+
 /** Let / Passende / Tung efter et sæt (opstart og første sæt med ny vægt) */
 export async function setFeedback(workoutId: string, setId: string, feedback: Feedback | null): Promise<{ ok: true } | { error: string }> {
   const ctx = await ownOpenWorkout(workoutId);
@@ -133,6 +160,7 @@ export async function finishWorkout(workoutId: string, items: FinishItem[]): Pro
   const { supabase, user, workout } = ctx;
   if (workout.kind === "onboarding") return finishOnboardingVisit(ctx);
   const now = new Date();
+  const comeback = await comebackOf(ctx);
 
   const [catalog, equipment, { data: planRows }, { data: sets }, { data: progressRows }] = await Promise.all([
     loadCatalog(supabase),
@@ -172,14 +200,16 @@ export async function finishWorkout(workoutId: string, items: FinishItem[]): Pro
 
     // Testuge: 1 sæt færre pr. øvelse
     if (workout.kind === "test") plan.sets = testWeekSets(plan.sets);
+    // Kort træning: 2 sæt
+    if (workout.is_short_session) plan.sets = Math.min(plan.sets, SHORT_SESSION.sets);
     const load = loadTypeFor(ex.machine_type_slug, ex.machine_category, eq.weight_step_kg != null);
     const state = (progressMap.get(key) as ProgressState | undefined) ?? null;
     const p = prescribe(state, plan, load, eq, now);
 
-    // Accepter kun en anden målvægt, hvor brugeren selv skal vælge: startvægt eller pauseforslaget
-    const target = typeof item.targetWeight === "number" && item.targetWeight > 0 ? Math.round(item.targetWeight * 100) / 100 : null;
+    // Startvægt fundet med prøvesættet; efter en pause starter vi lettere (comeback)
+    const target = typeof item.targetWeight === "number" && item.targetWeight >= 0 ? Math.round(item.targetWeight * 100) / 100 : null;
     if (p.needsStartWeight) p.weight = target;
-    else if (p.pause?.suggestedWeight != null && target === p.pause.suggestedWeight) p.weight = target;
+    else p.weight = comebackWeight(p.weight, comeback, load, eq);
 
     const mine = (sets ?? []).filter((s) => s.exercise_id === ex.id && s.equipment_id === eq.id && !s.is_warmup);
     const performed: PerformedSet[] = mine

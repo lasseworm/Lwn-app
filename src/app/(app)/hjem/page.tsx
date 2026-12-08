@@ -5,16 +5,15 @@ import { Button, ButtonLink, Card } from "@/components/ui";
 import { dayMuscles, lastFinishedSession, loadActiveProgram, nextProgramDay, openWorkout } from "@/lib/training/data";
 import { restAdvice, restFriendlyDay } from "@/lib/training/recovery";
 import { RestNotice } from "@/components/rest-notice";
-import { createProgram, startWorkout } from "../program/actions";
-import { snoozeReview } from "../profil/actions";
-import { percentChange, periodRanges, shouldOfferProgramReview, summarize, trainingHours } from "@/lib/training/stats";
+import { startWorkout } from "../program/actions";
+import { weekKey } from "@/lib/training/blocks";
+import { daysSince, knowledgeCard } from "@/lib/training/comeback";
 import { computeAchievements, nextMilestone } from "@/lib/training/achievements";
 import { loadHistory } from "@/lib/training/history";
 import { NextMilestoneCard } from "@/components/achievements";
 import { tipOfTheDay, tipsFor } from "@/content/tips";
 import Link from "next/link";
-import { ArrowRight, CalendarCheck, ChevronRight, Clock, Dumbbell, Lightbulb, Settings, Trophy, type LucideIcon } from "lucide-react";
-import { ReviewForm } from "./review-form";
+import { ArrowRight, BookOpen, CalendarCheck, ChevronRight, Dumbbell, Flag, Lightbulb, Settings, Trophy, type LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getLocale, getT } from "@/i18n/server";
 import { proVisibleFor } from "@/lib/pro-access";
@@ -70,48 +69,22 @@ export default async function HomePage() {
   const inOnboarding = !program && onboarded && !!gym && equipmentCount > 0 && onb?.status !== "skipped";
   const onbVisit = onb ? Math.min(onb.visits_completed + 1, onb.max_visits) : 1;
 
-  // 12-ugers-spørgsmålet (byggeplan 3.5)
   const now = new Date();
-  let offerReview = false;
-  if (program?.generated_at) {
-    const { count } = await supabase
-      .from("workouts")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .not("finished_at", "is", null)
-      .gte("finished_at", program.generated_at);
-    offerReview = shouldOfferProgramReview({
-      programGeneratedAt: program.generated_at,
-      sessionsPerWeek: program.sessions_per_week ?? profile?.sessions_per_week ?? null,
-      finishedSinceProgram: count ?? 0,
-      snoozedUntil: profile?.program_review_snoozed_until ?? null,
-      now,
-    });
-  }
   const tip = tipOfTheDay(now, tipsFor(await getLocale()).tips);
 
-  // Din fremgang: pas i alt, træningstid i alt og løftet vægt de seneste 30 dage mod de 30 før,
-  // plus næste milepæl, så man kan se, at man kommer videre
+  // Din fremgang: tæl det, der er sket – træninger, træningsuger og træninger i forløbet
   const history = await loadHistory(supabase, user.id, t);
   const done = history.workouts;
-  const { current, previous } = periodRanges("month", now);
-  const hasRecent = done.some((w) => new Date(w.finished_at) > previous.from);
-  const volumeChange = hasRecent
-    ? percentChange(
-        summarize(done, history.sets, current, null).volumeKg,
-        summarize(done, history.sets, previous, null).volumeKg,
-      )
-    : null;
-  const nextGoal = nextMilestone(computeAchievements(done, history.sets, now));
+  const nextGoal = nextMilestone(computeAchievements(done, history.sets));
+  const trainingWeeks = new Set(done.map((w) => weekKey(new Date(w.finished_at)))).size;
   const stats: { icon: LucideIcon; value: string; label: string }[] = [
-    { icon: CalendarCheck, value: String(done.length), label: t.home.statWorkouts },
-    { icon: Clock, value: t.home.hoursValue(trainingHours(done)), label: t.home.statHours },
-    {
-      icon: Trophy,
-      value: volumeChange === null ? "–" : (volumeChange / 100).toLocaleString(t.intl, { style: "percent", signDisplay: "exceptZero" }),
-      label: t.home.statVolume,
-    },
+    { icon: CalendarCheck, value: String(done.length), label: t.more.statTotal },
+    { icon: Trophy, value: String(trainingWeeks), label: t.more.statWeeks },
+    { icon: Flag, value: block ? String(block.state.workouts) : "–", label: t.more.statBlock },
   ];
+  // Viden-kort: skifter efter hver træning; efter en pause kortet om pauser
+  const lastFinished = done.reduce<string | null>((m, w) => (!m || w.finished_at > m ? w.finished_at : m), null);
+  const card = knowledgeCard(done.length, daysSince(lastFinished, now));
 
   // Din plan: uge regnes fra programmets start, dag = placering i programmet
   const planDay = open ? program?.days.find((d) => d.id === open.program_day_id) ?? null : next;
@@ -202,21 +175,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {offerReview && (
-        <Card className="space-y-4 border-accent/60">
-          <div>
-            <h2 className="text-xl font-bold">{t.review.title}</h2>
-            <p className="mt-1 text-base">{t.review.text}</p>
-          </div>
-          <ReviewForm action={createProgram} sessions={program?.sessions_per_week ?? profile?.sessions_per_week ?? 3} />
-          <form action={snoozeReview}>
-            <button type="submit" className="min-h-11 w-full text-sm font-semibold text-muted underline underline-offset-2">
-              {t.review.snooze}
-            </button>
-          </form>
-        </Card>
-      )}
-
       <section aria-labelledby="plan-heading" className="space-y-3">
         <h2 id="plan-heading" className="text-2xl font-bold">
           {t.home.yourPlan}
@@ -254,6 +212,16 @@ export default async function HomePage() {
         )}
       </section>
 
+      {card != null && (
+        <Card className="border-accent/40">
+          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-muted">
+            <BookOpen aria-hidden size={16} className="text-accent-text" />
+            {t.more.knowledgeTitle}
+          </h2>
+          <p className="mt-2 text-lg font-semibold leading-snug">{t.more.knowledge[card]}</p>
+        </Card>
+      )}
+
       <section aria-labelledby="progress-heading" className="space-y-3">
         <h2 id="progress-heading" className="text-2xl font-bold">
           {t.home.yourProgress}
@@ -269,7 +237,6 @@ export default async function HomePage() {
                 </span>
               ))}
             </Link>
-            <p className="text-xs text-muted">{t.home.statVolumeHint}</p>
           </>
         ) : (
           <p className="text-base text-muted">{t.achievements.homeEmpty}</p>
