@@ -57,25 +57,8 @@ describe("periodRanges", () => {
 describe("summarize", () => {
   it("tæller pas, arbejdssæt og volumen i perioden", () => {
     const { current, previous } = periodRanges("week", NOW);
-    expect(summarize(workouts, sets, current, null)).toEqual({ sessions: 2, sets: 5, volumeKg: 25 * 8 * 2 + 25 * 9, regularity: null });
-    expect(summarize(workouts, sets, previous, null)).toMatchObject({ sessions: 1, sets: 1, volumeKg: 240 });
-  });
-
-  it("regelmæssighed: gennemførte pas / planlagte", () => {
-    const { current } = periodRanges("month", NOW);
-    // 3 pas/uge i 30 dage ≈ 12,9 planlagt; 4 gennemført
-    expect(summarize(workouts, sets, current, 3).regularity).toBeCloseTo(4 / ((3 * 30) / 7), 5);
-  });
-
-  it("regelmæssighed tæller kun fra programmets start og loftes ved 100 %", () => {
-    const { current } = periodRanges("month", NOW);
-    const r = summarize(workouts, sets, current, 2, new Date(ago(14)));
-    expect(r.regularity).toBe(1); // 4 pas på 2 uger med 2/uge → over 100 % → 1
-  });
-
-  it("intet planlagt endnu: ingen regelmæssighed", () => {
-    const { current } = periodRanges("week", NOW);
-    expect(summarize(workouts, sets, current, 3, new Date(ago(1))).regularity).toBeNull();
+    expect(summarize(workouts, sets, current)).toEqual({ sessions: 2, sets: 5, volumeKg: 25 * 8 * 2 + 25 * 9 });
+    expect(summarize(workouts, sets, previous)).toMatchObject({ sessions: 1, sets: 1, volumeKg: 240 });
   });
 });
 

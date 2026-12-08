@@ -33,14 +33,6 @@ export async function sendFeedback(_prev: FeedbackState, formData: FormData): Pr
   return { sent: true };
 }
 
-/** "Ikke nu" til 12-ugers-spørgsmålet: spørg igen om 4 uger */
-export async function snoozeReview() {
-  const { supabase, user } = await requireUser();
-  const until = new Date(Date.now() + 28 * 86_400_000).toISOString();
-  await supabase.from("profiles").update({ program_review_snoozed_until: until }).eq("id", user.id);
-  revalidatePath("/hjem");
-}
-
 export type DeleteState = { error?: string };
 
 /** Slet min konto (GDPR). Selve sletningen sker i databasefunktionen delete_my_account(). */
