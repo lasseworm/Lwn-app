@@ -22,4 +22,4 @@ export function StartWeightList({ rows, t }: { rows: StartWeightRow[]; t: Dictio
 }
 
 export const formatStartValue = (t: Dictionary, kind: "kg" | "seconds" | "reps", value: number) =>
-  t.opstart.value[kind](value.toLocaleString(t.intl, { maximumFractionDigits: 2 }));
+  kind === "kg" && value === 0 ? t.workout.bodyweight : t.opstart.value[kind](value.toLocaleString(t.intl, { maximumFractionDigits: 2 }));

@@ -441,7 +441,9 @@ export function WorkoutSession({
   const timed = opt.measure === "seconds";
   const repStep = repStepFor(opt.measure);
   const kind = valueKind(opt.load, opt.measure);
-  const fmtValue = (v: number | null) => (v == null ? "–" : t.opstart.value[kind](fmtKg(t.intl, v)));
+  // 0 kg = kropsvægt (fx rygstræk uden ekstra vægt)
+  const kgText = (w: number) => (w === 0 ? t.workout.bodyweight : `${fmtKg(t.intl, w)} kg`);
+  const fmtValue = (v: number | null) => (v == null ? "–" : kind === "kg" ? kgText(v) : t.opstart.value[kind](fmtKg(t.intl, v)));
   const nextOpen = cur.rows.find((r) => !r.done && (!r.warmup || r.trial));
 
   return (
@@ -515,14 +517,14 @@ export function WorkoutSession({
               {mode.onboarding ? (
                 <p className="mt-1 text-2xl font-black tracking-tight">
                   {cur.plan.sets} × {timed ? `${nextOpen?.reps ?? cur.plan.repMin} ${t.workout.seconds}` : `${cur.plan.repMin}–${cur.plan.repMax}`}
-                  {showWeight && nextOpen?.weight != null && ` · ${fmtKg(t.intl, nextOpen.weight)} kg`}
+                  {showWeight && nextOpen?.weight != null && ` · ${kgText(nextOpen.weight)}`}
                   {!showWeight && ` · ${t.workout.bodyweight}`}
                 </p>
               ) : (
                 <p className="mt-1 text-2xl font-black tracking-tight">
                   {cur.plan.sets} × {p.reps}
                   {timed && ` ${t.workout.seconds}`}
-                  {showWeight && cur.targetWeight != null && ` · ${fmtKg(t.intl, cur.targetWeight)} kg`}
+                  {showWeight && cur.targetWeight != null && ` · ${kgText(cur.targetWeight)}`}
                   {!showWeight && ` · ${t.workout.bodyweight}`}
                 </p>
               )}

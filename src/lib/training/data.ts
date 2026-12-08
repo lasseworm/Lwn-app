@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { loadTypeFor, type CatalogExercise, type GymEquipmentItem, type Preference } from "./generator";
+import { BODYWEIGHT_FIRST, loadTypeFor, type CatalogExercise, type GymEquipmentItem, type Preference } from "./generator";
 import type { LastSession } from "./recovery";
 import { dayName, exerciseName, machineName, type Dictionary } from "@/i18n";
 
@@ -62,7 +62,8 @@ export async function loadGymEquipment(supabase: Db, gymId: string): Promise<Equ
       category: e.machine_types!.category,
       weight_step_kg: e.weight_step_kg,
       extra_plate_kg: e.extra_plate_kg,
-      min_weight_kg: e.min_weight_kg,
+      // Kropsvægt først (fx rygstræk): 0 kg ekstra er laveste trin
+      min_weight_kg: BODYWEIGHT_FIRST.has(e.machine_types!.slug) && e.weight_step_kg != null ? 0 : e.min_weight_kg,
       max_weight_kg: e.max_weight_kg,
       photo_path: e.photo_path,
     }));

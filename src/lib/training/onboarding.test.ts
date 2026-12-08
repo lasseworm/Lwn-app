@@ -163,6 +163,11 @@ describe("Let / Passende / Tung", () => {
     expect(firstValue("seconds", "bodyweight", null, null, 20)).toBe(20);
   });
 
+  it("kropsvægt først (min 0 kg): første sæt uden ekstra vægt", () => {
+    expect(firstValue("kg", "weighted", { weight_step_kg: 2.5, min_weight_kg: 0 }, null, 12)).toBe(0);
+    expect(nextValue(0, "let", "kg", "weighted", { weight_step_kg: 2.5, min_weight_kg: 0 })).toBe(2.5);
+  });
+
   it("assisteret: første sæt er meget hjælp", () => {
     expect(firstValue("kg", "assisted", stack, null, 12)).toBe(95);
   });
