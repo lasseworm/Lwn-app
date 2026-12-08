@@ -23,6 +23,13 @@
 
 export type Experience = "beginner" | "returning" | "intermediate";
 
+/**
+ * Udstyr hvor man starter med kropsvægt og først senere lægger ekstra vægt på (fx en vægtskive i
+ * hænderne på rygstræk-bænken). Laveste "vægt" er 0 kg = kropsvægt, så progressionen går gennem
+ * gentagelserne først og derefter op i ekstra vægt.
+ */
+export const BODYWEIGHT_FIRST = new Set(["back_extension"]);
+
 /** Hvordan vægten skal forstås for progression */
 export function loadTypeFor(machineTypeSlug: string, machineCategory: string, hasWeightStep: boolean): "weighted" | "bodyweight" | "assisted" {
   if (machineTypeSlug === "assisted_pullup") return "assisted";

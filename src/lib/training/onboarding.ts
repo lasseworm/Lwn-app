@@ -164,6 +164,8 @@ export function firstValue(kind: ValueKind, load: LoadType, settings: WeightSett
     if (settings?.max_weight_kg != null) return list[Math.max(0, list.length - 2)];
     return list.find((w) => w >= 40) ?? list[list.length - 1];
   }
+  // 0 kg = kropsvægt (fx rygstræk): start uden ekstra vægt
+  if (list[0] === 0) return 0;
   return list[Math.min(1, list.length - 1)];
 }
 
