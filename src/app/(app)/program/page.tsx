@@ -6,6 +6,8 @@ import { dayMuscles, lastFinishedSession, loadActiveProgram, nextProgramDay, ope
 import { restAdvice, restFriendlyDay } from "@/lib/training/recovery";
 import { RestNotice } from "@/components/rest-notice";
 import { getT } from "@/i18n/server";
+import { loadOnboarding } from "@/lib/training/onboarding-data";
+import { redirect } from "next/navigation";
 import { GenerateForm } from "./generate-form";
 import { startWorkout } from "./actions";
 
@@ -59,6 +61,11 @@ export default async function ProgramPage(props: PageProps<"/program">) {
     .neq("status", "removed");
 
   if (!program) {
+    // Intet program endnu: opstarten først (medmindre den er sprunget over)
+    if ((equipmentCount ?? 0) > 0) {
+      const onb = await loadOnboarding(supabase, user.id);
+      if (onb?.status !== "skipped") redirect("/opstart");
+    }
     return (
       <Main>
         <Card className="space-y-4">

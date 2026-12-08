@@ -18,6 +18,8 @@ import { ReviewForm } from "./review-form";
 import { createClient } from "@/lib/supabase/server";
 import { getLocale, getT } from "@/i18n/server";
 import { proVisibleFor } from "@/lib/pro-access";
+import { loadOnboarding } from "@/lib/training/onboarding-data";
+import { startOnboardingVisit } from "../opstart/actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -61,6 +63,10 @@ export default async function HomePage() {
       ? restFriendlyDay(last, program.days.map((d) => ({ ...d, muscles: dayMuscles(d) })), next.id)
       : null;
   const onboarded = !!profile?.experience_level;
+  // Opstartsfasen: før der er et program (og når den ikke er sprunget over)
+  const onb = !program && onboarded && gym && equipmentCount > 0 ? await loadOnboarding(supabase, user.id) : null;
+  const inOnboarding = !program && onboarded && !!gym && equipmentCount > 0 && onb?.status !== "skipped";
+  const onbVisit = onb ? Math.min(onb.visits_completed + 1, onb.max_visits) : 1;
 
   // 12-ugers-spørgsmålet (byggeplan 3.5)
   const now = new Date();
@@ -158,6 +164,18 @@ export default async function HomePage() {
               {t.workout.resume}
               <ArrowRight aria-hidden size={20} />
             </ButtonLink>
+          ) : inOnboarding && onb?.status === "active" ? (
+            <form action={startOnboardingVisit}>
+              <Button type="submit" className="shadow-lg shadow-accent/20">
+                {t.opstart.startVisit(onbVisit)}
+                <ArrowRight aria-hidden size={20} />
+              </Button>
+            </form>
+          ) : inOnboarding ? (
+            <ButtonLink href="/opstart" className="shadow-lg shadow-accent/20">
+              {onb?.status === "completed" ? t.opstart.seeLevel : t.opstart.homeStart}
+              <ArrowRight aria-hidden size={20} />
+            </ButtonLink>
           ) : next ? (
             <form action={startWorkout}>
               <input type="hidden" name="dayId" value={next.id} />
@@ -211,6 +229,15 @@ export default async function HomePage() {
             </Link>
             {advice && !open && <RestNotice advice={advice} alternative={restDay?.name} />}
           </>
+        ) : inOnboarding ? (
+          <Link href="/opstart" className="flex min-h-20 items-center gap-4 rounded-2xl border border-border bg-surface p-4 hover:border-accent/50">
+            <Dumbbell aria-hidden size={32} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold">{onb?.status === "active" ? t.opstart.visitOf(onbVisit, onb.max_visits) : t.opstart.homeTitle}</span>
+              <span className="block text-sm text-muted">{onb?.status === "completed" ? t.opstart.homeDone : t.opstart.homeText}</span>
+            </span>
+            <ChevronRight aria-hidden size={22} className="shrink-0 text-muted" />
+          </Link>
         ) : (
           <Card>
             <p className="text-base leading-relaxed">

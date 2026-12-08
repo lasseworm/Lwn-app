@@ -12,7 +12,7 @@ export async function loadCatalog(supabase: Db, t?: Dictionary): Promise<Catalog
   const { data, error } = await supabase
     .from("exercises")
     .select(
-      "id, slug, name, movement_pattern, primary_muscles, is_free_weight, default_sets, default_rep_min, default_rep_max, beginner_friendly, measure, machine_types(slug, category)",
+      "id, slug, name, movement_pattern, primary_muscles, is_free_weight, default_sets, default_rep_min, default_rep_max, beginner_friendly, measure, movement_category, machine_types(slug, category)",
     );
   if (error) throw new Error(error.message);
   return (data ?? [])
@@ -31,6 +31,7 @@ export async function loadCatalog(supabase: Db, t?: Dictionary): Promise<Catalog
       default_rep_max: e.default_rep_max ?? 12,
       beginner_friendly: e.beginner_friendly,
       measure: e.measure === "seconds" ? "seconds" : "reps",
+      movement_category: e.movement_category,
     }));
 }
 

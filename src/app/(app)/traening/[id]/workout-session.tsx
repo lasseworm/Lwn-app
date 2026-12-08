@@ -16,11 +16,11 @@ import {
   type Prescription,
   type ProgressState,
 } from "@/lib/training/progression";
-import { validWeights } from "@/lib/equipment/weights";
+import { firstValue, nextValue, valueKind, type Feedback, type ValueKind } from "@/lib/training/onboarding";
 import { muscleName } from "@/i18n";
 import { useT } from "@/i18n/client";
 import { ExerciseIllustration } from "@/components/exercise-illustration";
-import { deleteSet, finishWorkout, logSet, savePreference, updateSet } from "../actions";
+import { deleteSet, finishWorkout, logSet, savePreference, setFeedback, updateSet } from "../actions";
 
 export type AltOption = {
   exerciseId: string;
@@ -62,9 +62,34 @@ export type LoggedSet = {
   completed: boolean;
   isWarmup: boolean;
   pain: boolean;
+  feedback: Feedback | null;
 };
 
-type Row = { id?: string; weight: number | null; reps: number; done: boolean; warmup: boolean; busy?: boolean };
+/** trial = prøvesæt med Let/Passende/Tung, når vægten er ukendt (tæller som opvarmning) */
+type Row = { id?: string; weight: number | null; reps: number; done: boolean; warmup: boolean; busy?: boolean; feedback?: Feedback | null; trial?: boolean };
+
+/** Opstartsbesøg: alle sæt vurderes; estimates = startvægte pr. `${exerciseId}|${equipmentId}` */
+type Mode = { onboarding: boolean; estimates: Record<string, number> };
+
+const rowValue = (r: Row, kind: ValueKind) => (kind === "kg" ? r.weight : r.reps);
+const withValue = (r: Row, kind: ValueKind, v: number | null): Row => (kind === "kg" ? { ...r, weight: v } : { ...r, reps: v ?? r.reps });
+
+/** Rækker der beder om Let/Passende/Tung: prøvesættet, og i opstarten alle arbejdssæt */
+const asksFeedback = (r: Row, onboarding: boolean) => !!r.trial || (onboarding && !r.warmup);
+
+/** Sæt, der mangler, får værdien fra det seneste vurderede sæt: Let = ét trin op, Passende = samme, Tung = ét ned */
+function applyFeedback(rows: Row[], opt: AltOption, onboarding: boolean): Row[] {
+  const kind = valueKind(opt.load, opt.measure);
+  let carry: number | null | undefined;
+  return rows.map((r) => {
+    if (r.done) {
+      if (r.feedback && asksFeedback(r, onboarding)) carry = nextValue(rowValue(r, kind), r.feedback, kind, opt.load, opt.settings);
+      return r;
+    }
+    if (carry === undefined || (r.warmup && !r.trial)) return r;
+    return withValue(r, kind, carry);
+  });
+}
 
 type ItemState = {
   key: string;
@@ -86,7 +111,7 @@ function buildRows(p: Prescription, plan: PlanTarget, weight: number | null, war
   return [...warmupSets(weight, opt.settings, p.reps).map((w) => ({ weight: w.weight, reps: w.reps, done: false, warmup: true })), ...work];
 }
 
-function initItem(item: SessionItem, option: AltOption, logged: LoggedSet[], warmupEnabled: boolean, now: Date): ItemState {
+function initItem(item: SessionItem, option: AltOption, logged: LoggedSet[], warmupEnabled: boolean, now: Date, mode: Mode): ItemState {
   const plan =
     option.exerciseId === item.option.exerciseId
       ? item.plan
@@ -96,29 +121,47 @@ function initItem(item: SessionItem, option: AltOption, logged: LoggedSet[], war
   const pain = mine.some((s) => s.pain);
   const workLogged = mine.filter((s) => !s.isWarmup && !s.pain);
 
+  const kind = valueKind(option.load, option.measure);
+  // Ukendt vægt (fx sprunget opstarten over): et let prøvesæt med Let/Passende/Tung finder vægten
+  const calibrate = !mode.onboarding && p.needsStartWeight;
   let targetWeight = p.weight;
   let started = !p.needsStartWeight && !p.pause;
-  if (workLogged.length > 0) {
-    targetWeight = workLogged[0].weight;
+  let rows: Row[];
+  if (mode.onboarding || calibrate) {
+    const estimate = mode.onboarding ? (mode.estimates[`${option.exerciseId}|${option.equipmentId}`] ?? null) : null;
+    const first = firstValue(kind, option.load, option.settings, estimate, plan.repMin);
+    const base: Row = { weight: kind === "kg" ? first : null, reps: kind === "kg" ? plan.repMin : (first ?? plan.repMin), done: false, warmup: false };
+    rows = Array.from({ length: plan.sets }, () => ({ ...base }));
+    if (calibrate && workLogged.length === 0) rows = [{ ...base, warmup: true, trial: true }, ...rows];
+    targetWeight = kind === "kg" ? first : null;
     started = true;
+    if (workLogged.length > 0) targetWeight = workLogged[0].weight;
+  } else {
+    if (workLogged.length > 0) {
+      targetWeight = workLogged[0].weight;
+      started = true;
+    }
+    rows = buildRows(p, plan, targetWeight, warmupEnabled && started, option);
   }
-
-  let rows = buildRows(p, plan, targetWeight, warmupEnabled && started, option);
   // Læg allerede gemte sæt ind på deres pladser (genoptaget pas)
   const warm = mine.filter((s) => s.isWarmup && !s.pain);
   const warmRows = rows.filter((r) => r.warmup);
   const workRows = rows.filter((r) => !r.warmup);
   warm.forEach((s, i) => {
-    const r = warmRows[i] ?? { warmup: true, weight: s.weight, reps: s.reps, done: false };
-    Object.assign(r, { id: s.id, weight: s.weight, reps: s.reps, done: true });
+    const r: Row = warmRows[i] ?? { warmup: true, trial: !!s.feedback, weight: s.weight, reps: s.reps, done: false };
+    Object.assign(r, { id: s.id, weight: s.weight, reps: s.reps, done: true, feedback: s.feedback });
     if (!warmRows[i]) warmRows.push(r);
   });
   workLogged.forEach((s, i) => {
-    const r = workRows[i] ?? { warmup: false, weight: s.weight, reps: s.reps, done: false };
-    Object.assign(r, { id: s.id, weight: s.weight, reps: s.reps, done: true });
+    const r: Row = workRows[i] ?? { warmup: false, weight: s.weight, reps: s.reps, done: false };
+    Object.assign(r, { id: s.id, weight: s.weight, reps: s.reps, done: true, feedback: s.feedback });
     if (!workRows[i]) workRows.push(r);
   });
   rows = [...warmRows, ...workRows];
+  if (mode.onboarding || calibrate) {
+    rows = applyFeedback(rows, option, mode.onboarding);
+    if (calibrate && workLogged.length === 0) targetWeight = rows.find((r) => !r.warmup)?.weight ?? targetWeight;
+  }
 
   return {
     key: item.key,
@@ -178,9 +221,12 @@ export function WorkoutSession({
   logged,
   warmupEnabled,
   nowIso,
+  onboarding = null,
 }: {
   workoutId: string;
   title: string;
+  /** Opstartsbesøg: Let/Passende/Tung efter hvert sæt */
+  onboarding?: { estimates: Record<string, number> } | null;
   items: SessionItem[];
   pool: AltOption[];
   logged: LoggedSet[];
@@ -191,6 +237,7 @@ export function WorkoutSession({
   const router = useRouter();
   const now = useMemo(() => new Date(nowIso), [nowIso]);
   const { holds, toggle: toggleHold } = useStoredHolds(workoutId);
+  const mode = useMemo<Mode>(() => ({ onboarding: !!onboarding, estimates: onboarding?.estimates ?? {} }), [onboarding]);
 
   const [state, setState] = useState<ItemState[]>(() => {
     // Sæt fra et alternativ, der ikke er i programmet (genoptaget pas efter et skift), knyttes til den øvelse, de erstattede
@@ -214,7 +261,7 @@ export function WorkoutSession({
           }
         }
       }
-      return initItem(item, option, logged, warmupEnabled, now);
+      return initItem(item, option, logged, warmupEnabled, now, mode);
     });
   });
 
@@ -263,7 +310,7 @@ export function WorkoutSession({
       }
     } else if (r.id) {
       const res = await deleteSet(workoutId, r.id);
-      if ("ok" in res) updateRow(ri, { id: undefined, done: false, busy: false });
+      if ("ok" in res) updateRow(ri, { id: undefined, done: false, busy: false, feedback: null });
       else {
         updateRow(ri, { busy: false });
         setError(t.workout.errors.generic);
@@ -279,7 +326,24 @@ export function WorkoutSession({
     if (r.done && r.id) void updateSet(workoutId, r.id, next.weight, next.reps);
   }
 
-  /** Sæt målvægt for alle ikke-udførte sæt (startvægt eller pausevalg) */
+  /** Let / Passende / Tung: gem vurderingen og justér de sæt, der mangler */
+  async function giveFeedback(ri: number, fb: Feedback) {
+    const r = cur.rows[ri];
+    if (!r.id || r.feedback === fb) return;
+    setError(null);
+    update((s) => {
+      const rows = applyFeedback(
+        s.rows.map((x, i) => (i === ri ? { ...x, feedback: fb } : x)),
+        s.option,
+        mode.onboarding,
+      );
+      return { ...s, rows, targetWeight: r.trial ? (rows.find((x) => !x.warmup && !x.done)?.weight ?? s.targetWeight) : s.targetWeight };
+    });
+    const res = await setFeedback(workoutId, r.id, fb);
+    if ("error" in res) setError(t.workout.errors.generic);
+  }
+
+  /** Sæt målvægt for alle ikke-udførte sæt (pausevalg) */
   function chooseWeight(w: number) {
     update((s) => {
       const doneRows = s.rows.filter((r) => r.done);
@@ -324,7 +388,8 @@ export function WorkoutSession({
     update((s) => {
       // Alternativet får sit eget rep-interval, men beholder antal sæt fra programmet
       const plan = { sets: s.plan.sets, repMin: o.repMin, repMax: o.repMax, repStep: repStepFor(o.measure) };
-      return initItem({ key: s.key, originalExerciseId: s.originalExerciseId, plan, option: o, initiallySkipped: false }, o, [], warmupEnabled, now);
+      const keep = mode.onboarding ? { ...plan, sets: s.plan.sets, repMin: o.measure === "seconds" ? o.repMin : s.plan.repMin, repMax: o.measure === "seconds" ? o.repMax : s.plan.repMax } : plan;
+      return initItem({ key: s.key, originalExerciseId: s.originalExerciseId, plan: keep, option: o, initiallySkipped: false }, o, [], warmupEnabled, now, mode);
     });
   }
 
@@ -355,7 +420,8 @@ export function WorkoutSession({
             programExerciseId: s.key,
             exerciseId: s.option.exerciseId,
             equipmentId: s.option.equipmentId,
-            targetWeight: s.targetWeight,
+            // Ny vægt fundet med prøvesættet: den vægt, arbejdssættene faktisk blev lavet med
+            targetWeight: s.prescription.needsStartWeight ? (s.rows.find((r) => !r.warmup && r.done)?.weight ?? s.targetWeight) : s.targetWeight,
             progressionDidNotWork: holds.has(s.key),
           })),
       );
@@ -374,9 +440,9 @@ export function WorkoutSession({
   const showWeight = opt.load !== "bodyweight";
   const timed = opt.measure === "seconds";
   const repStep = repStepFor(opt.measure);
-  const weightsList = validWeights(
-    opt.settings.weight_step_kg ? opt.settings : { ...opt.settings, weight_step_kg: 2.5, min_weight_kg: opt.settings.min_weight_kg ?? 2.5 },
-  );
+  const kind = valueKind(opt.load, opt.measure);
+  const fmtValue = (v: number | null) => (v == null ? "–" : t.opstart.value[kind](fmtKg(t.intl, v)));
+  const nextOpen = cur.rows.find((r) => !r.done && (!r.warmup || r.trial));
 
   return (
     <main className="space-y-4">
@@ -446,23 +512,23 @@ export function WorkoutSession({
           <>
             <div className="rounded-2xl bg-background p-4">
               <p className="text-sm font-semibold uppercase tracking-widest text-muted">{t.workout.target}</p>
-              <p className="mt-1 text-2xl font-black tracking-tight">
-                {cur.plan.sets} × {p.reps}
-                {timed && ` ${t.workout.seconds}`}
-                {showWeight && cur.targetWeight != null && ` · ${fmtKg(t.intl, cur.targetWeight)} kg`}
-                {!showWeight && ` · ${t.workout.bodyweight}`}
-              </p>
+              {mode.onboarding ? (
+                <p className="mt-1 text-2xl font-black tracking-tight">
+                  {cur.plan.sets} × {timed ? `${nextOpen?.reps ?? cur.plan.repMin} ${t.workout.seconds}` : `${cur.plan.repMin}–${cur.plan.repMax}`}
+                  {showWeight && nextOpen?.weight != null && ` · ${fmtKg(t.intl, nextOpen.weight)} kg`}
+                  {!showWeight && ` · ${t.workout.bodyweight}`}
+                </p>
+              ) : (
+                <p className="mt-1 text-2xl font-black tracking-tight">
+                  {cur.plan.sets} × {p.reps}
+                  {timed && ` ${t.workout.seconds}`}
+                  {showWeight && cur.targetWeight != null && ` · ${fmtKg(t.intl, cur.targetWeight)} kg`}
+                  {!showWeight && ` · ${t.workout.bodyweight}`}
+                </p>
+              )}
+              {mode.onboarding && <p className="mt-1 text-sm text-muted">{t.opstart.passendeHint}</p>}
               {p.fromHold && <p className="mt-1 text-sm text-muted">{t.workout.holdNote}</p>}
             </div>
-
-            {/* Startvægt første gang */}
-            {!cur.started && p.needsStartWeight && (
-              <StartWeightPicker
-                weights={weightsList}
-                assisted={opt.load === "assisted"}
-                onChoose={chooseWeight}
-              />
-            )}
 
             {/* Pause: foreslå lettere start */}
             {!cur.started && !p.needsStartWeight && p.pause && (
@@ -482,7 +548,9 @@ export function WorkoutSession({
             {cur.started && (
               <ol className="space-y-2">
                 {cur.rows.map((r, ri) => {
-                  const label = r.warmup ? t.workout.warmup : t.workout.set(setNumberOf(ri));
+                  const label = r.trial ? t.opstart.trialSet : r.warmup ? t.workout.warmup : t.workout.set(setNumberOf(ri));
+                  const ask = asksFeedback(r, mode.onboarding);
+                  const following = cur.rows.slice(ri + 1).find((x) => !x.done && (!x.warmup || x.trial));
                   return (
                     <li key={ri} className={`rounded-2xl border p-2 ${r.done ? "border-accent/50 bg-accent/10" : "border-border"}`}>
                       <div className="mb-2 flex items-center gap-2 pl-1">
@@ -517,6 +585,20 @@ export function WorkoutSession({
                           onPlus={() => changeRow(ri, { reps: Math.min(timed ? 300 : 100, r.reps + repStep) })}
                         />
                       </div>
+                      {r.trial && !r.done && (
+                        <p className="mt-2 px-1 text-sm">
+                          {t.opstart.trialHint}
+                          {opt.load === "assisted" && ` ${t.workout.assistedHint}`}
+                        </p>
+                      )}
+                      {ask && r.done && r.id && (
+                        <FeedbackButtons
+                          value={r.feedback ?? null}
+                          onPick={(fb) => void giveFeedback(ri, fb)}
+                          hint={r.trial ? t.opstart.passendeHint : null}
+                          next={r.feedback && following ? t.opstart.nextSet(fmtValue(rowValue(following, kind))) : null}
+                        />
+                      )}
                     </li>
                   );
                 })}
@@ -530,9 +612,11 @@ export function WorkoutSession({
               <SmallButton onClick={() => setSheet({ kind: "pain" })} danger>
                 {t.workout.pain}
               </SmallButton>
-              <SmallButton onClick={() => toggleHold(cur.key)} pressed={hold}>
-                {t.workout.progressionDidNotWork}
-              </SmallButton>
+              {!mode.onboarding && (
+                <SmallButton onClick={() => toggleHold(cur.key)} pressed={hold}>
+                  {t.workout.progressionDidNotWork}
+                </SmallButton>
+              )}
             </div>
             {hold && (
               <p role="status" className="flex items-center gap-1.5 text-sm text-muted">
@@ -726,25 +810,33 @@ function SmallButton({
   );
 }
 
-function StartWeightPicker({ weights, assisted, onChoose }: { weights: number[]; assisted: boolean; onChoose: (w: number) => void }) {
+/** "Hvordan føltes det?" – Let / Passende / Tung */
+function FeedbackButtons({ value, onPick, hint, next }: { value: Feedback | null; onPick: (fb: Feedback) => void; hint: string | null; next: string | null }) {
   const t = useT();
-  // Assisteret: start med rigeligt hjælp (midt i stakken); ellers den letteste vægt
-  const [i, setI] = useState(assisted ? Math.floor(weights.length / 2) : 0);
-  const w = weights[i] ?? 0;
   return (
-    <div className="space-y-3 rounded-2xl border border-accent/50 bg-accent/10 p-4">
-      <p className="text-base font-bold">{t.workout.startWeightTitle}</p>
-      <p className="text-sm">{assisted ? t.workout.assistedHint : t.workout.startWeightHint}</p>
-      <div className="flex items-center justify-center gap-4">
-        <button type="button" onClick={() => setI(Math.max(0, i - 1))} aria-label={t.workout.lighter} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
-          <Minus aria-hidden />
-        </button>
-        <span className="min-w-24 text-center text-3xl font-black tabular-nums">{fmtKg(t.intl, w)} kg</span>
-        <button type="button" onClick={() => setI(Math.min(weights.length - 1, i + 1))} aria-label={t.workout.heavier} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
-          <Plus aria-hidden />
-        </button>
+    <div className="mt-3 space-y-2 px-1">
+      <p className="text-sm font-semibold">{t.opstart.feltQuestion}</p>
+      <div role="group" aria-label={t.opstart.feltQuestion} className="grid grid-cols-3 gap-2">
+        {(["let", "passende", "tung"] as const).map((fb) => (
+          <button
+            key={fb}
+            type="button"
+            onClick={() => onPick(fb)}
+            aria-pressed={value === fb}
+            className={`min-h-12 rounded-xl border text-base font-semibold transition-colors motion-reduce:transition-none ${
+              value === fb ? "border-accent bg-accent text-accent-foreground" : "border-border bg-surface"
+            }`}
+          >
+            {t.opstart.feedback[fb]}
+          </button>
+        ))}
       </div>
-      <Button onClick={() => onChoose(w)}>{t.workout.useWeight(fmtKg(t.intl, w))}</Button>
+      {hint && !value && <p className="text-sm text-muted">{hint}</p>}
+      {next && (
+        <p role="status" className="text-sm text-muted">
+          {next}
+        </p>
+      )}
     </div>
   );
 }

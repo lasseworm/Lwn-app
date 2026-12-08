@@ -12,6 +12,9 @@ import { Trophy } from "lucide-react";
 import { MilestoneBadge, NextMilestoneCard } from "@/components/achievements";
 import { computeAchievements, nextMilestone, workoutHighlights } from "@/lib/training/achievements";
 import { loadHistory } from "@/lib/training/history";
+import { loadOnboarding, loadStartWeightRows, loadStartWeights, parsePlan, swKey } from "@/lib/training/onboarding-data";
+import { ONBOARDING } from "@/lib/training/onboarding";
+import { StartWeightList } from "@/components/start-weights";
 import { WorkoutSession, type SessionItem, type AltOption, type LoggedSet } from "./workout-session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,12 +32,18 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
 
   const { data: workout } = await supabase
     .from("workouts")
-    .select("id, gym_id, program_day_id, finished_at, program_days(name)")
+    .select("id, gym_id, program_day_id, finished_at, kind, onboarding_visit, onboarding_plan, program_days(name)")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
   if (!workout) notFound();
 
+  const isOnboarding = workout.kind === "onboarding";
+  const onb = isOnboarding ? await loadOnboarding(supabase, user.id) : null;
+  const visitTitle = t.opstart.visitOf(workout.onboarding_visit ?? 1, Math.max(onb?.max_visits ?? 6, workout.onboarding_visit ?? 1));
+
+  if (workout.finished_at && isOnboarding)
+    return <OnboardingSummary workoutId={workout.id} visit={workout.onboarding_visit ?? 1} plan={parsePlan(workout.onboarding_plan)} completed={onb?.status === "completed"} />;
   if (workout.finished_at)
     return <Summary workout={{ id: workout.id, finished_at: workout.finished_at }} title={dayName(t, workout.program_days?.name ?? "")} />;
 
@@ -51,11 +60,12 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
       supabase.from("exercise_progress").select("*").eq("user_id", user.id),
       supabase
         .from("workout_sets")
-        .select("id, exercise_id, equipment_id, set_index, weight_kg, reps, completed, is_warmup, pain_reported")
+        .select("id, exercise_id, equipment_id, set_index, weight_kg, reps, completed, is_warmup, pain_reported, feedback")
         .eq("workout_id", workout.id)
         .order("created_at"),
       supabase.from("profiles").select("warmup_enabled").eq("id", user.id).maybeSingle(),
     ]);
+  const startWeights = isOnboarding ? await loadStartWeights(supabase, user.id) : {};
 
   const catalogById = new Map(catalog.map((e) => [e.id, e]));
   const STATUS_RANK: Record<string, number> = { verified: 0, pending: 1, disputed: 2 };
@@ -104,7 +114,26 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   };
 
   const items: SessionItem[] = [];
-  for (const pe of planRows ?? []) {
+  // Opstartsbesøg: øvelserne kommer fra besøgsplanen; 3 sæt × 12–15 (tidsbaserede: katalogets sekunder)
+  if (isOnboarding)
+    parsePlan(workout.onboarding_plan).forEach((pe, i) => {
+      const option = toOption(pe.exercise_id, pe.equipment_id);
+      if (!option) return;
+      const timed = option.measure === "seconds";
+      items.push({
+        key: `ob-${i}`,
+        originalExerciseId: pe.exercise_id,
+        plan: {
+          sets: ONBOARDING.sets,
+          repMin: timed ? option.repMin : ONBOARDING.repMin,
+          repMax: timed ? option.repMax : ONBOARDING.repMax,
+          repStep: repStepFor(option.measure),
+        },
+        option,
+        initiallySkipped: false,
+      });
+    });
+  for (const pe of isOnboarding ? [] : (planRows ?? [])) {
     if (!pe.exercise_id) continue;
     // Husket alternativ eller udeladelse gælder også for programmer lavet før valget
     const pref = preferences[pe.exercise_id];
@@ -143,12 +172,14 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
     completed: !!s.completed,
     isWarmup: !!s.is_warmup,
     pain: !!s.pain_reported,
+    feedback: s.feedback === "let" || s.feedback === "passende" || s.feedback === "tung" ? s.feedback : null,
   }));
 
   return (
     <WorkoutSession
       workoutId={workout.id}
-      title={dayName(t, workout.program_days?.name ?? "")}
+      title={isOnboarding ? visitTitle : dayName(t, workout.program_days?.name ?? "")}
+      onboarding={isOnboarding ? { estimates: Object.fromEntries(Object.entries(startWeights).map(([k, v]) => [k, v.value])) } : null}
       items={items}
       pool={pool}
       logged={loggedSets}
@@ -258,6 +289,31 @@ async function Summary({ workout, title }: { workout: { id: string; finished_at:
         </ul>
       </Card>
       <ButtonLink href="/hjem">{t.workout.backHome}</ButtonLink>
+    </main>
+  );
+}
+
+/** Efter et opstartsbesøg: hvad appen har lært om niveauet */
+async function OnboardingSummary({ workoutId, visit, plan, completed }: { workoutId: string; visit: number; plan: { exercise_id: string; equipment_id: string }[]; completed: boolean }) {
+  const t = await getT();
+  const { supabase, user } = await requireUser();
+  const [rows, { data: sets }] = await Promise.all([
+    loadStartWeightRows(supabase, user.id),
+    supabase.from("workout_sets").select("exercise_id, equipment_id").eq("workout_id", workoutId).eq("completed", true),
+  ]);
+  // Øvelserne fra dette besøg (også et alternativ, man skiftede til)
+  const today = new Set([...plan.map((p) => swKey(p.exercise_id, p.equipment_id)), ...(sets ?? []).map((s) => swKey(s.exercise_id ?? "", s.equipment_id ?? ""))]);
+  const mine = rows.filter((r) => today.has(swKey(r.exerciseId, r.equipmentId)));
+  return (
+    <main className="space-y-5">
+      <header>
+        <p className="text-sm font-semibold uppercase tracking-widest text-muted">{t.opstart.title}</p>
+        <h1 className="mt-1 text-4xl font-black tracking-tight">{completed ? t.opstart.doneTitle : t.opstart.summaryTitle(visit)}</h1>
+        <p className="mt-2 text-base text-muted">{completed ? t.opstart.doneText : t.opstart.summaryText}</p>
+      </header>
+      <StartWeightList rows={mine} t={t} />
+      {!completed && <p className="text-sm text-muted">{t.opstart.nextVisitHint}</p>}
+      {completed ? <ButtonLink href="/opstart">{t.opstart.seeLevel}</ButtonLink> : <ButtonLink href="/hjem">{t.workout.backHome}</ButtonLink>}
     </main>
   );
 }

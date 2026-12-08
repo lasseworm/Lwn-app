@@ -558,14 +558,14 @@ isOneToOne: false
                   ]
                 },"workouts": {
                   Row: {
-                    "finished_at": string | null,"gym_id": string | null,"id": string,"is_short_session": boolean,"kind": string,"program_day_id": string | null,"started_at": string | null,"user_block_id": string | null,"user_id": string | null
+                    "finished_at": string | null,"gym_id": string | null,"id": string,"is_short_session": boolean,"kind": string,"onboarding_plan": Json | null,"onboarding_visit": number | null,"program_day_id": string | null,"started_at": string | null,"user_block_id": string | null,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "finished_at"?: string | null,"gym_id"?: string | null,"id"?: string,"is_short_session"?: boolean,"kind"?: string,"program_day_id"?: string | null,"started_at"?: string | null,"user_block_id"?: string | null,"user_id"?: string | null
+                    "finished_at"?: string | null,"gym_id"?: string | null,"id"?: string,"is_short_session"?: boolean,"kind"?: string,"onboarding_plan"?: Json | null,"onboarding_visit"?: number | null,"program_day_id"?: string | null,"started_at"?: string | null,"user_block_id"?: string | null,"user_id"?: string | null
                   }
                   Update: {
-                    "finished_at"?: string | null,"gym_id"?: string | null,"id"?: string,"is_short_session"?: boolean,"kind"?: string,"program_day_id"?: string | null,"started_at"?: string | null,"user_block_id"?: string | null,"user_id"?: string | null
+                    "finished_at"?: string | null,"gym_id"?: string | null,"id"?: string,"is_short_session"?: boolean,"kind"?: string,"onboarding_plan"?: Json | null,"onboarding_visit"?: number | null,"program_day_id"?: string | null,"started_at"?: string | null,"user_block_id"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {

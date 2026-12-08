@@ -46,6 +46,8 @@ export type CatalogExercise = {
   beginner_friendly?: boolean;
   /** "seconds" = tidsbaseret (fx planke): rep-felterne er sekunder. Mangler = gentagelser. */
   measure?: "reps" | "seconds";
+  /** Opstartens kategori: skub | traek | ben | core (null = indgår ikke, fx cardio) */
+  movement_category?: string | null;
 };
 
 export type GymEquipmentItem = {
