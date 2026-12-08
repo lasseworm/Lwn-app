@@ -124,14 +124,14 @@ isOneToOne: false
                   ]
                 },"exercises": {
                   Row: {
-                    "beginner_friendly": boolean,"default_rep_max": number | null,"default_rep_min": number | null,"default_sets": number | null,"id": string,"instructions": Json | null,"is_free_weight": boolean | null,"is_sample": boolean | null,"machine_type_id": string | null,"measure": string,"movement_pattern": string | null,"name": string,"primary_muscles": (string)[] | null,"secondary_muscles": (string)[] | null,"slug": string | null
+                    "beginner_friendly": boolean,"default_rep_max": number | null,"default_rep_min": number | null,"default_sets": number | null,"id": string,"instructions": Json | null,"is_free_weight": boolean | null,"is_sample": boolean | null,"machine_type_id": string | null,"measure": string,"movement_category": string | null,"movement_pattern": string | null,"name": string,"primary_muscles": (string)[] | null,"secondary_muscles": (string)[] | null,"slug": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "beginner_friendly"?: boolean,"default_rep_max"?: number | null,"default_rep_min"?: number | null,"default_sets"?: number | null,"id"?: string,"instructions"?: Json | null,"is_free_weight"?: boolean | null,"is_sample"?: boolean | null,"machine_type_id"?: string | null,"measure"?: string,"movement_pattern"?: string | null,"name": string,"primary_muscles"?: (string)[] | null,"secondary_muscles"?: (string)[] | null,"slug"?: string | null
+                    "beginner_friendly"?: boolean,"default_rep_max"?: number | null,"default_rep_min"?: number | null,"default_sets"?: number | null,"id"?: string,"instructions"?: Json | null,"is_free_weight"?: boolean | null,"is_sample"?: boolean | null,"machine_type_id"?: string | null,"measure"?: string,"movement_category"?: string | null,"movement_pattern"?: string | null,"name": string,"primary_muscles"?: (string)[] | null,"secondary_muscles"?: (string)[] | null,"slug"?: string | null
                   }
                   Update: {
-                    "beginner_friendly"?: boolean,"default_rep_max"?: number | null,"default_rep_min"?: number | null,"default_sets"?: number | null,"id"?: string,"instructions"?: Json | null,"is_free_weight"?: boolean | null,"is_sample"?: boolean | null,"machine_type_id"?: string | null,"measure"?: string,"movement_pattern"?: string | null,"name"?: string,"primary_muscles"?: (string)[] | null,"secondary_muscles"?: (string)[] | null,"slug"?: string | null
+                    "beginner_friendly"?: boolean,"default_rep_max"?: number | null,"default_rep_min"?: number | null,"default_sets"?: number | null,"id"?: string,"instructions"?: Json | null,"is_free_weight"?: boolean | null,"is_sample"?: boolean | null,"machine_type_id"?: string | null,"measure"?: string,"movement_category"?: string | null,"movement_pattern"?: string | null,"name"?: string,"primary_muscles"?: (string)[] | null,"secondary_muscles"?: (string)[] | null,"slug"?: string | null
                   }
                   Relationships: [
                     {
@@ -262,6 +262,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"program_blocks": {
+                  Row: {
+                    "goal_da": string,"goal_en": string,"id": string,"is_free": boolean,"name_da": string,"name_en": string,"position": number,"rep_max": number,"rep_min": number,"weekly_max": number,"weekly_min": number,"weeks": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "goal_da": string,"goal_en": string,"id": string,"is_free"?: boolean,"name_da": string,"name_en": string,"position": number,"rep_max": number,"rep_min": number,"weekly_max": number,"weekly_min": number,"weeks": number
+                  }
+                  Update: {
+                    "goal_da"?: string,"goal_en"?: string,"id"?: string,"is_free"?: boolean,"name_da"?: string,"name_en"?: string,"position"?: number,"rep_max"?: number,"rep_min"?: number,"weekly_max"?: number,"weekly_min"?: number,"weeks"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"program_days": {
                   Row: {
                     "day_index": number | null,"id": string,"name": string | null,"program_id": string | null
@@ -374,6 +388,64 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"user_badges": {
+                  Row: {
+                    "awarded_at": string,"badge": string,"id": string,"user_block_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "awarded_at"?: string,"badge": string,"id"?: string,"user_block_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "awarded_at"?: string,"badge"?: string,"id"?: string,"user_block_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_badges_user_block_id_fkey"
+      columns: ["user_block_id"]
+isOneToOne: false
+      referencedRelation: "user_blocks"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_badges_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"user_blocks": {
+                  Row: {
+                    "block_id": string,"completed_at": string | null,"id": string,"program_id": string | null,"started_at": string,"status": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "block_id": string,"completed_at"?: string | null,"id"?: string,"program_id"?: string | null,"started_at"?: string,"status"?: string,"user_id": string
+                  }
+                  Update: {
+                    "block_id"?: string,"completed_at"?: string | null,"id"?: string,"program_id"?: string | null,"started_at"?: string,"status"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_blocks_block_id_fkey"
+      columns: ["block_id"]
+isOneToOne: false
+      referencedRelation: "program_blocks"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_blocks_program_id_fkey"
+      columns: ["program_id"]
+isOneToOne: false
+      referencedRelation: "programs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_blocks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_gyms": {
                   Row: {
                     "gym_id": string,"label": string | null,"user_id": string
@@ -400,16 +472,68 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"workout_sets": {
+                },"user_onboarding": {
                   Row: {
-                    "completed": boolean | null,"created_at": string | null,"equipment_id": string | null,"exercise_id": string | null,"id": string,"is_warmup": boolean | null,"pain_reported": boolean | null,"reps": number | null,"set_index": number | null,"weight_kg": number | null,"workout_id": string | null
+                    "completed_at": string | null,"max_visits": number,"started_at": string,"status": string,"user_id": string,"visits_completed": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "completed"?: boolean | null,"created_at"?: string | null,"equipment_id"?: string | null,"exercise_id"?: string | null,"id"?: string,"is_warmup"?: boolean | null,"pain_reported"?: boolean | null,"reps"?: number | null,"set_index"?: number | null,"weight_kg"?: number | null,"workout_id"?: string | null
+                    "completed_at"?: string | null,"max_visits"?: number,"started_at"?: string,"status"?: string,"user_id": string,"visits_completed"?: number
                   }
                   Update: {
-                    "completed"?: boolean | null,"created_at"?: string | null,"equipment_id"?: string | null,"exercise_id"?: string | null,"id"?: string,"is_warmup"?: boolean | null,"pain_reported"?: boolean | null,"reps"?: number | null,"set_index"?: number | null,"weight_kg"?: number | null,"workout_id"?: string | null
+                    "completed_at"?: string | null,"max_visits"?: number,"started_at"?: string,"status"?: string,"user_id"?: string,"visits_completed"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_onboarding_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"user_start_weights": {
+                  Row: {
+                    "confidence": string,"equipment_id": string,"exercise_id": string,"updated_at": string,"user_id": string,"value": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "confidence"?: string,"equipment_id": string,"exercise_id": string,"updated_at"?: string,"user_id": string,"value": number
+                  }
+                  Update: {
+                    "confidence"?: string,"equipment_id"?: string,"exercise_id"?: string,"updated_at"?: string,"user_id"?: string,"value"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_start_weights_equipment_id_fkey"
+      columns: ["equipment_id"]
+isOneToOne: false
+      referencedRelation: "gym_equipment"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_start_weights_exercise_id_fkey"
+      columns: ["exercise_id"]
+isOneToOne: false
+      referencedRelation: "exercises"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_start_weights_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"workout_sets": {
+                  Row: {
+                    "completed": boolean | null,"created_at": string | null,"equipment_id": string | null,"exercise_id": string | null,"feedback": string | null,"id": string,"is_warmup": boolean | null,"pain_reported": boolean | null,"reps": number | null,"set_index": number | null,"weight_kg": number | null,"workout_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "completed"?: boolean | null,"created_at"?: string | null,"equipment_id"?: string | null,"exercise_id"?: string | null,"feedback"?: string | null,"id"?: string,"is_warmup"?: boolean | null,"pain_reported"?: boolean | null,"reps"?: number | null,"set_index"?: number | null,"weight_kg"?: number | null,"workout_id"?: string | null
+                  }
+                  Update: {
+                    "completed"?: boolean | null,"created_at"?: string | null,"equipment_id"?: string | null,"exercise_id"?: string | null,"feedback"?: string | null,"id"?: string,"is_warmup"?: boolean | null,"pain_reported"?: boolean | null,"reps"?: number | null,"set_index"?: number | null,"weight_kg"?: number | null,"workout_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -434,14 +558,14 @@ isOneToOne: false
                   ]
                 },"workouts": {
                   Row: {
-                    "finished_at": string | null,"gym_id": string | null,"id": string,"program_day_id": string | null,"started_at": string | null,"user_id": string | null
+                    "finished_at": string | null,"gym_id": string | null,"id": string,"is_short_session": boolean,"kind": string,"program_day_id": string | null,"started_at": string | null,"user_block_id": string | null,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "finished_at"?: string | null,"gym_id"?: string | null,"id"?: string,"program_day_id"?: string | null,"started_at"?: string | null,"user_id"?: string | null
+                    "finished_at"?: string | null,"gym_id"?: string | null,"id"?: string,"is_short_session"?: boolean,"kind"?: string,"program_day_id"?: string | null,"started_at"?: string | null,"user_block_id"?: string | null,"user_id"?: string | null
                   }
                   Update: {
-                    "finished_at"?: string | null,"gym_id"?: string | null,"id"?: string,"program_day_id"?: string | null,"started_at"?: string | null,"user_id"?: string | null
+                    "finished_at"?: string | null,"gym_id"?: string | null,"id"?: string,"is_short_session"?: boolean,"kind"?: string,"program_day_id"?: string | null,"started_at"?: string | null,"user_block_id"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -455,6 +579,12 @@ isOneToOne: false
       columns: ["program_day_id"]
 isOneToOne: false
       referencedRelation: "program_days"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "workouts_user_block_id_fkey"
+      columns: ["user_block_id"]
+isOneToOne: false
+      referencedRelation: "user_blocks"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "workouts_user_id_fkey"
