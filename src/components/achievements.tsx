@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CalendarCheck, Dumbbell, Flame, Trophy, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarDays, Dumbbell, Trophy, type LucideIcon } from "lucide-react";
 import type { Milestone, MilestoneKind } from "@/lib/training/achievements";
 import { getT } from "@/i18n/server";
 
@@ -7,7 +7,7 @@ const ICONS: Record<MilestoneKind, LucideIcon> = {
   sessions: CalendarCheck,
   records: Trophy,
   volume: Dumbbell,
-  streak: Flame,
+  weeks: CalendarDays,
 };
 
 export const fmtDay = (intl: string, iso: string) => new Date(iso).toLocaleDateString(intl, { day: "numeric", month: "short", year: "numeric" });

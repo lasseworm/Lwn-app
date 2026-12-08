@@ -533,6 +533,28 @@ export const da = {
     roadmapWeeks: (w: number) => `${w} træningsuger`,
     current: "Nu",
   },
+  more: {
+    shortButton: "Kort tid i dag?",
+    shortText: "15–20 minutter med det vigtigste. Det tæller fuldt.",
+    shortSuggested: "Forslag: start med en kort træning i dag.",
+    shortActive: "Kort træning: 3 øvelser × 2 sæt. Den tæller fuldt.",
+    shortUndo: "Lav hele træningen alligevel",
+    shortDone: "Godt gået! En kort træning er langt bedre end ingen træning.",
+    comeback1: "Velkommen tilbage! Vi starter lidt lettere i dag.",
+    comeback2: "Godt at se dig igen. Vi tager den stille og roligt i gang.",
+    comebackNote: (pct: number) => `Vægtene er sat ${pct} % ned i dag.`,
+    knowledgeTitle: "Godt at vide",
+    knowledge: [
+      "Selv én træning om ugen giver målbar fremgang, når man er ny.",
+      "Det vigtigste er ikke den perfekte uge, men at blive ved over tid.",
+      "Et kort besøg tæller. 15 minutter er altid bedre end 0.",
+      "Har du holdt pause? Helt normalt. Kroppen husker mere, end du tror.",
+      "Fremgang kommer i bølger. Nogle uger går det hurtigt, andre står det stille.",
+    ],
+    statTotal: "Træninger i alt",
+    statWeeks: "Træningsuger",
+    statBlock: "I dette forløb",
+  },
   pro: {
     title: "LWN Pro",
     lead: "Opsætning af centret, opstartsprogrammer og logning er gratis. Pro giver dig en personlig AI-coach oveni.",
@@ -609,7 +631,7 @@ export const da = {
             : `${target} rekorder`
           : kind === "volume"
             ? `${(target / 1000).toLocaleString("da-DK")} ton løftet`
-            : `${target} uger i træk`,
+            : `${target} træningsuger`,
     how: (kind: string, target: number) =>
       kind === "sessions"
         ? target === 1
@@ -621,7 +643,7 @@ export const da = {
             : `Slå dine egne rekorder ${target} gange.`
           : kind === "volume"
             ? `Løft ${(target / 1000).toLocaleString("da-DK")} ton i alt (vægt × gentagelser).`
-            : `Træn mindst én gang om ugen i ${target} uger i træk.`,
+            : `Træn i ${target} forskellige uger. Uger med pause tæller ikke imod dig.`,
     progress: (kind: string, current: number, target: number) => {
       const n = (v: number) => v.toLocaleString("da-DK", { maximumFractionDigits: 1 });
       if (kind === "volume") return `${n(current / 1000)} af ${n(target / 1000)} ton`;
@@ -630,8 +652,6 @@ export const da = {
     },
     reachedOn: (date: string) => `Nået ${date}`,
     notYet: "Ikke nået endnu",
-    streak: "Uger i træk",
-    streakBest: (n: number) => `Bedste: ${n}`,
     records: "Rekorder slået",
     sinceStart: "Siden du startede",
     sinceStartHint: "Dit tungeste sæt første gang mod dit bedste nu.",

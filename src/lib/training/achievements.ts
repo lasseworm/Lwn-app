@@ -5,14 +5,15 @@
  */
 import type { SetRow, WorkoutRow } from "./stats";
 
-export type MilestoneKind = "sessions" | "records" | "volume" | "streak";
+export type MilestoneKind = "sessions" | "records" | "volume" | "weeks";
 
 /** Trin for hver slags milepæl (volume i kg) */
 export const MILESTONE_STEPS: Record<MilestoneKind, number[]> = {
   sessions: [1, 5, 10, 25, 50, 100, 200],
   records: [1, 5, 10, 25, 50, 100],
   volume: [1_000, 10_000, 50_000, 100_000, 250_000, 500_000, 1_000_000],
-  streak: [2, 4, 8, 12, 26, 52],
+  // Træningsuger i alt: en pause sletter aldrig noget
+  weeks: [2, 4, 8, 12, 26, 52],
 };
 
 export type Milestone = {
@@ -43,7 +44,8 @@ export type Improvement = {
 
 export type Achievements = {
   totals: { sessions: number; records: number; volumeKg: number };
-  streak: { current: number; best: number };
+  /** Antal forskellige uger med mindst ét pas (aldrig en række, der kan brydes) */
+  weeks: number;
   /** Alle milepæle (nåede og kommende), i trin-rækkefølge pr. slags */
   milestones: Milestone[];
   /** Alle slåede rekorder, ældste først */
@@ -73,27 +75,7 @@ export function weekIndex(iso: string): number {
   return Math.floor(days / 7);
 }
 
-/** Uger i træk med mindst ét pas. Den igangværende uge bryder ikke rækken, før den er slut. */
-export function weekStreaks(dates: string[], now: Date): { current: number; best: number; reachedAt: Map<number, string> } {
-  const sorted = [...dates].sort();
-  const reachedAt = new Map<number, string>();
-  let best = 0;
-  let run = 0;
-  let lastWeek: number | null = null;
-  for (const iso of sorted) {
-    const w = weekIndex(iso);
-    if (w === lastWeek) continue;
-    run = lastWeek != null && w === lastWeek + 1 ? run + 1 : 1;
-    lastWeek = w;
-    best = Math.max(best, run);
-    if (!reachedAt.has(run)) reachedAt.set(run, iso);
-  }
-  const thisWeek = weekIndex(now.toISOString());
-  const current = lastWeek != null && thisWeek - lastWeek <= 1 ? run : 0;
-  return { current, best, reachedAt };
-}
-
-export function computeAchievements(workouts: WorkoutRow[], sets: SetRow[], now: Date): Achievements {
+export function computeAchievements(workouts: WorkoutRow[], sets: SetRow[]): Achievements {
   const ordered = [...workouts].sort((a, b) => a.finished_at.localeCompare(b.finished_at));
   const setsByWorkout = new Map<string, SetRow[]>();
   for (const s of sets) {
@@ -110,8 +92,9 @@ export function computeAchievements(workouts: WorkoutRow[], sets: SetRow[], now:
     sessions: new Map(),
     records: new Map(),
     volume: new Map(),
-    streak: new Map(),
+    weeks: new Map(),
   };
+  const seenWeeks = new Set<number>();
   let volume = 0;
 
   ordered.forEach((w, i) => {
@@ -137,14 +120,9 @@ export function computeAchievements(workouts: WorkoutRow[], sets: SetRow[], now:
     for (const t of MILESTONE_STEPS.sessions) if (i + 1 >= t && !reached.sessions.has(t)) reached.sessions.set(t, date);
     for (const t of MILESTONE_STEPS.records) if (recordBreaks.length >= t && !reached.records.has(t)) reached.records.set(t, date);
     for (const t of MILESTONE_STEPS.volume) if (volume >= t && !reached.volume.has(t)) reached.volume.set(t, date);
+    seenWeeks.add(weekIndex(date));
+    for (const t of MILESTONE_STEPS.weeks) if (seenWeeks.size >= t && !reached.weeks.has(t)) reached.weeks.set(t, date);
   });
-
-  const streak = weekStreaks(ordered.map((w) => w.finished_at), now);
-  // En række vokser én uge ad gangen, så første gang længden t blev nået er netop milepælen
-  for (const t of MILESTONE_STEPS.streak) {
-    const iso = streak.reachedAt.get(t);
-    if (iso) reached.streak.set(t, iso);
-  }
 
   const milestones: Milestone[] = (Object.keys(MILESTONE_STEPS) as MilestoneKind[]).flatMap((kind) =>
     MILESTONE_STEPS[kind].map((target) => ({ kind, target, achievedAt: reached[kind].get(target) ?? null })),
@@ -164,7 +142,7 @@ export function computeAchievements(workouts: WorkoutRow[], sets: SetRow[], now:
 
   return {
     totals: { sessions: ordered.length, records: recordBreaks.length, volumeKg: Math.round(volume) },
-    streak: { current: streak.current, best: streak.best },
+    weeks: seenWeeks.size,
     milestones,
     recordBreaks,
     improvements,
@@ -177,7 +155,7 @@ export function nextMilestone(a: Achievements): { milestone: Milestone; current:
     sessions: a.totals.sessions,
     records: a.totals.records,
     volume: a.totals.volumeKg,
-    streak: a.streak.current,
+    weeks: a.weeks,
   };
   let best: { milestone: Milestone; current: number; progress: number } | null = null;
   for (const kind of Object.keys(MILESTONE_STEPS) as MilestoneKind[]) {

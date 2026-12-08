@@ -16,11 +16,12 @@ import {
   type Prescription,
   type ProgressState,
 } from "@/lib/training/progression";
+import { comebackWeight, type Comeback } from "@/lib/training/comeback";
 import { firstValue, nextValue, valueKind, type Feedback, type ValueKind } from "@/lib/training/onboarding";
 import { muscleName } from "@/i18n";
 import { useT } from "@/i18n/client";
 import { ExerciseIllustration } from "@/components/exercise-illustration";
-import { deleteSet, finishWorkout, logSet, savePreference, setFeedback, updateSet } from "../actions";
+import { deleteSet, finishWorkout, logSet, savePreference, setFeedback, setShortSession, updateSet } from "../actions";
 
 export type AltOption = {
   exerciseId: string;
@@ -69,7 +70,7 @@ export type LoggedSet = {
 type Row = { id?: string; weight: number | null; reps: number; done: boolean; warmup: boolean; busy?: boolean; feedback?: Feedback | null; trial?: boolean };
 
 /** Opstartsbesøg: alle sæt vurderes; estimates = startvægte pr. `${exerciseId}|${equipmentId}` */
-type Mode = { onboarding: boolean; estimates: Record<string, number> };
+type Mode = { onboarding: boolean; estimates: Record<string, number>; comeback: Comeback | null };
 
 const rowValue = (r: Row, kind: ValueKind) => (kind === "kg" ? r.weight : r.reps);
 const withValue = (r: Row, kind: ValueKind, v: number | null): Row => (kind === "kg" ? { ...r, weight: v } : { ...r, reps: v ?? r.reps });
@@ -126,8 +127,9 @@ function initItem(item: SessionItem, option: AltOption, logged: LoggedSet[], war
   const kind = valueKind(option.load, option.measure);
   // Ukendt vægt (fx sprunget opstarten over): et let prøvesæt med Let/Passende/Tung finder vægten
   const calibrate = !mode.onboarding && p.needsStartWeight;
-  let targetWeight = p.weight;
-  let started = !p.needsStartWeight && !p.pause;
+  // Efter en pause (14+ dage siden sidste træning) starter vi lettere: −10 % / −20 %
+  let targetWeight = mode.comeback ? comebackWeight(p.weight, mode.comeback, option.load, option.settings) : p.weight;
+  let started = !p.needsStartWeight;
   let rows: Row[];
   if (mode.onboarding || calibrate) {
     const estimate = mode.onboarding ? (mode.estimates[`${option.exerciseId}|${option.equipmentId}`] ?? null) : null;
@@ -225,6 +227,8 @@ export function WorkoutSession({
   nowIso,
   onboarding = null,
   notice: banner = null,
+  comeback = null,
+  short = null,
 }: {
   workoutId: string;
   title: string;
@@ -232,6 +236,10 @@ export function WorkoutSession({
   onboarding?: { estimates: Record<string, number> } | null;
   /** Fx testugen: kort besked øverst */
   notice?: { title: string; text: string } | null;
+  /** Pause på 14+ dage: lettere vægte i dag */
+  comeback?: Comeback | null;
+  /** "Kort tid i dag?": active = træningen er gjort kort; suggested = foreslå det (lang pause) */
+  short?: { active: boolean; suggested: boolean } | null;
   items: SessionItem[];
   pool: AltOption[];
   logged: LoggedSet[];
@@ -242,7 +250,17 @@ export function WorkoutSession({
   const router = useRouter();
   const now = useMemo(() => new Date(nowIso), [nowIso]);
   const { holds, toggle: toggleHold } = useStoredHolds(workoutId);
-  const mode = useMemo<Mode>(() => ({ onboarding: !!onboarding, estimates: onboarding?.estimates ?? {} }), [onboarding]);
+  const mode = useMemo<Mode>(
+    () => ({ onboarding: !!onboarding, estimates: onboarding?.estimates ?? {}, comeback: comeback && comeback.level > 0 ? comeback : null }),
+    [onboarding, comeback],
+  );
+  const [shortBusy, startShort] = useTransition();
+  const toggleShort = (on: boolean) =>
+    startShort(async () => {
+      const res = await setShortSession(workoutId, on);
+      if ("error" in res) setError(t.workout.errors.generic);
+      else router.refresh();
+    });
 
   const [state, setState] = useState<ItemState[]>(() => {
     // Sæt fra et alternativ, der ikke er i programmet (genoptaget pas efter et skift), knyttes til den øvelse, de erstattede
@@ -348,15 +366,6 @@ export function WorkoutSession({
     if ("error" in res) setError(t.workout.errors.generic);
   }
 
-  /** Sæt målvægt for alle ikke-udførte sæt (pausevalg) */
-  function chooseWeight(w: number) {
-    update((s) => {
-      const doneRows = s.rows.filter((r) => r.done);
-      const rows = doneRows.length ? s.rows.map((r) => (r.done ? r : { ...r, weight: r.warmup ? r.weight : w })) : buildRows(s.prescription, s.plan, w, warmupEnabled, s.option);
-      return { ...s, targetWeight: w, started: true, rows };
-    });
-  }
-
   /** Til toppen, så man straks ser næste øvelse (respekterer "reducer bevægelse") */
   const toTop = () => {
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -441,6 +450,7 @@ export function WorkoutSession({
   }
 
   const hold = holds.has(cur.key);
+  const anyLogged = logged.length > 0 || state.some((x) => x.rows.some((r) => r.done));
   const p = cur.prescription;
   const showWeight = opt.load !== "bodyweight";
   const timed = opt.measure === "seconds";
@@ -482,6 +492,32 @@ export function WorkoutSession({
         <p className="text-sm text-muted">{t.workout.exerciseOf(index + 1, state.length)}</p>
       </header>
 
+      {mode.comeback && (
+        <p role="status" className="rounded-2xl border border-accent/50 bg-accent/10 p-4 text-sm">
+          <strong>{mode.comeback.level === 2 ? t.more.comeback2 : t.more.comeback1}</strong>{" "}
+          {t.more.comebackNote(Math.round((1 - mode.comeback.factor) * 100))}
+        </p>
+      )}
+      {short && !short.active && !anyLogged && (
+        <div className={`space-y-2 rounded-2xl border p-4 ${short.suggested ? "border-accent bg-accent/10" : "border-border bg-surface"}`}>
+          {short.suggested && <p className="text-sm font-semibold">{t.more.shortSuggested}</p>}
+          <Button variant={short.suggested ? "primary" : "secondary"} onClick={() => toggleShort(true)} disabled={shortBusy}>
+            <Timer aria-hidden size={20} />
+            {t.more.shortButton}
+          </Button>
+          <p className="text-sm text-muted">{t.more.shortText}</p>
+        </div>
+      )}
+      {short?.active && (
+        <div className="space-y-1 rounded-2xl border border-accent/50 bg-accent/10 p-4">
+          <p className="text-sm font-semibold">{t.more.shortActive}</p>
+          {!anyLogged && (
+            <button type="button" onClick={() => toggleShort(false)} disabled={shortBusy} className="min-h-11 text-sm font-semibold underline underline-offset-2">
+              {t.more.shortUndo}
+            </button>
+          )}
+        </div>
+      )}
       {banner && (
         <p className="rounded-2xl border border-accent/50 bg-accent/10 p-4 text-sm">
           <strong>{banner.title}</strong> {banner.text}
@@ -541,20 +577,6 @@ export function WorkoutSession({
               {mode.onboarding && <p className="mt-1 text-sm text-muted">{t.opstart.passendeHint}</p>}
               {p.fromHold && <p className="mt-1 text-sm text-muted">{t.workout.holdNote}</p>}
             </div>
-
-            {/* Pause: foreslå lettere start */}
-            {!cur.started && !p.needsStartWeight && p.pause && (
-              <div className="space-y-3 rounded-2xl border border-accent/50 bg-accent/10 p-4">
-                <p className="text-base font-bold">{t.workout.pauseTitle(p.pause.days)}</p>
-                <p className="text-sm">{t.workout.pauseText}</p>
-                {p.pause.suggestedWeight != null && (
-                  <Button onClick={() => chooseWeight(p.pause!.suggestedWeight!)}>{t.workout.pauseLighter(fmtKg(t.intl, p.pause.suggestedWeight))}</Button>
-                )}
-                <Button variant="secondary" onClick={() => (p.weight != null ? chooseWeight(p.weight) : update((s) => ({ ...s, started: true })))}>
-                  {t.workout.pauseKeep(fmtKg(t.intl, p.weight))}
-                </Button>
-              </div>
-            )}
 
             {/* Sæt */}
             {cur.started && (

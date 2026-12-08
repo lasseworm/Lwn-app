@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Flame, Minus, TrendingDown, TrendingUp, Trophy } from "lucide-react";
+import { ArrowRight, TrendingUp, Trophy } from "lucide-react";
 import { ButtonLink, Card } from "@/components/ui";
 import { MilestoneBadge, NextMilestoneCard } from "@/components/achievements";
 import { computeAchievements, MILESTONE_STEPS, nextMilestone, type Milestone, type MilestoneKind } from "@/lib/training/achievements";
@@ -17,6 +17,8 @@ import {
   type PeriodKey,
 } from "@/lib/training/stats";
 import { getT } from "@/i18n/server";
+import { weekKey } from "@/lib/training/blocks";
+import { loadActiveBlock } from "@/lib/training/block-data";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -34,13 +36,9 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
   const { supabase, user } = await requireUser();
   const now = new Date();
 
-  const [{ data: profile }, { data: firstProgram }, history] = await Promise.all([
-    supabase.from("profiles").select("sessions_per_week").eq("id", user.id).maybeSingle(),
-    supabase.from("programs").select("generated_at").eq("user_id", user.id).order("generated_at").limit(1).maybeSingle(),
-    loadHistory(supabase, user.id, t),
-  ]);
+  const [history, block] = await Promise.all([loadHistory(supabase, user.id, t), loadActiveBlock(supabase, user.id)]);
   const { workouts, sets, names } = history;
-  const ach = computeAchievements(workouts, sets, now);
+  const ach = computeAchievements(workouts, sets);
   const next = nextMilestone(ach);
 
   if (workouts.length === 0) {
@@ -65,9 +63,12 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
   }
 
   const { current, previous } = periodRanges(period, now);
-  const plannedSince = firstProgram?.generated_at ? new Date(firstProgram.generated_at) : null;
-  const cur = summarize(workouts, sets, current, profile?.sessions_per_week ?? null, plannedSince);
-  const prev = summarize(workouts, sets, previous, profile?.sessions_per_week ?? null, plannedSince);
+  const cur = summarize(workouts, sets, current, null);
+  const prev = summarize(workouts, sets, previous, null);
+  // Tæl det, der er sket: træningsuger = uger med mindst én træning
+  const weeksIn = (from: Date, to: Date) =>
+    new Set(workouts.filter((w) => new Date(w.finished_at) >= from && new Date(w.finished_at) < to).map((w) => weekKey(new Date(w.finished_at)))).size;
+  const totalWeeks = new Set(workouts.map((w) => weekKey(new Date(w.finished_at)))).size;
 
   const recs = records(workouts, sets).sort((a, b) => (names.get(a.exercise_id) ?? "").localeCompare(names.get(b.exercise_id) ?? "", t.intl));
   const fresh = new Set(recordsInRange(recs, current).map((r) => r.exercise_id));
@@ -92,24 +93,28 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
     <main className="space-y-5">
       <h1 className="text-3xl font-black tracking-tight">{t.progress.title}</h1>
 
-      {/* Det man har opnået: uger i træk og rekorder */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-hero p-4 text-white">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-hero-muted">
-            <Flame aria-hidden size={16} className="text-accent" />
-            {t.achievements.streak}
-          </p>
-          <p className="mt-1 font-heading text-4xl font-extrabold tabular-nums">{ach.streak.current}</p>
-          <p className="text-xs text-hero-muted">{t.achievements.streakBest(ach.streak.best)}</p>
-        </div>
-        <div className="rounded-2xl bg-hero p-4 text-white">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-hero-muted">
-            <Trophy aria-hidden size={16} className="text-accent" />
-            {t.achievements.records}
-          </p>
-          <p className="mt-1 font-heading text-4xl font-extrabold tabular-nums">{ach.totals.records}</p>
-          <p className="text-xs text-hero-muted">{t.achievements.reachedCount(ach.milestones.filter((m) => m.achievedAt).length, ach.milestones.length)}</p>
-        </div>
+      {/* Tæl det, der er sket */}
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { value: workouts.length, label: t.more.statTotal },
+          { value: totalWeeks, label: t.more.statWeeks },
+          { value: block ? block.state.workouts : null, label: t.more.statBlock },
+        ].map((x) => (
+          <div key={x.label} className="rounded-2xl border border-border bg-surface px-2 py-4 text-center">
+            <p className="text-3xl font-black tabular-nums">{x.value ?? "–"}</p>
+            <p className="text-sm text-muted">{x.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Det man har opnået: rekorder */}
+      <div className="rounded-2xl bg-hero p-4 text-white">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-hero-muted">
+          <Trophy aria-hidden size={16} className="text-accent" />
+          {t.achievements.records}
+        </p>
+        <p className="mt-1 font-heading text-4xl font-extrabold tabular-nums">{ach.totals.records}</p>
+        <p className="text-xs text-hero-muted">{t.achievements.reachedCount(ach.milestones.filter((m) => m.achievedAt).length, ach.milestones.length)}</p>
       </div>
 
       {next && <NextMilestoneCard next={next} />}
@@ -168,11 +173,9 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
           period={period}
         />
         <StatTile
-          label={t.progress.regularity}
-          value={cur.regularity == null ? "–" : `${Math.round(cur.regularity * 100)} %`}
-          hint={t.progress.regularityHint}
-          delta={cur.regularity != null && prev.regularity != null ? Math.round((cur.regularity - prev.regularity) * 100) : null}
-          deltaIsPoints
+          label={t.more.statWeeks}
+          value={String(weeksIn(current.from, current.to))}
+          delta={percentChange(weeksIn(current.from, current.to), weeksIn(previous.from, previous.to))}
           period={period}
         />
       </div>
@@ -305,15 +308,10 @@ async function StatTile({
 }) {
   const t = await getT();
   const vs = t.progress.vsPrevious[period];
-  const Icon = delta == null ? null : delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
+  // Tæl det, der er sket: et fald vises ikke (ingen røde pile eller "−50 %")
+  const Icon = delta != null && delta > 0 ? TrendingUp : null;
   const text =
-    delta == null
-      ? t.progress.newVsNothing(vs)
-      : delta === 0
-        ? t.progress.noChange(vs)
-        : deltaIsPoints
-          ? `${delta > 0 ? "+" : ""}${delta} %-point mod ${vs}`
-          : t.progress.change(delta, vs);
+    delta == null ? (value === "0" ? "" : t.progress.newVsNothing(vs)) : delta > 0 ? (deltaIsPoints ? `+${delta} %-point mod ${vs}` : t.progress.change(delta, vs)) : "";
   return (
     <div className="rounded-2xl border border-border bg-surface p-4">
       <p className="text-sm font-semibold text-muted">{label}</p>
