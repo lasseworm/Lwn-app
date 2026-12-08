@@ -39,7 +39,7 @@ export default async function HomePage() {
   if (!user) redirect("/login");
 
   const [{ data: profile }, machineTypes, exercises] = await Promise.all([
-    supabase.from("profiles").select("display_name, experience_level, sessions_per_week, program_review_snoozed_until, active_gym_id, gyms!profiles_active_gym_id_fkey(id, name, city)").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("display_name, experience_level, sessions_per_week, active_gym_id, gyms!profiles_active_gym_id_fkey(id, name, city)").eq("id", user.id).maybeSingle(),
     supabase.from("machine_types").select("id", { count: "exact", head: true }),
     supabase.from("exercises").select("id", { count: "exact", head: true }),
   ]);

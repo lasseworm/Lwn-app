@@ -239,7 +239,7 @@ export const tipsDa: Tip[] = [
     id: "consistency",
     category: "motivation",
     title: "Regelmæssighed slår alt",
-    text: "Det vigtigste er at komme afsted. To pas om ugen, hver uge, giver mere end fire pas i én uge og så en lang pause.",
+    text: "Det vigtigste er at komme afsted. Én træning holder ugen i gang, og mange almindelige uger giver mere end få hårde. Har du været væk, starter du bare igen, hvor du slap.",
   },
   {
     id: "fixed-time",
@@ -257,7 +257,7 @@ export const tipsDa: Tip[] = [
     id: "short-session",
     category: "motivation",
     title: "Et kort pas tæller også",
-    text: "På en travl dag er et kort pas bedre end intet. Lav de første øvelser, og tag hjem med god samvittighed.",
+    text: "På en travl dag er et kort pas bedre end intet. Tryk \"Kort tid i dag?\" og få 3 øvelser × 2 sæt. Det tæller som en hel træning.",
   },
   {
     id: "compare-yourself",
@@ -312,10 +312,10 @@ const EN: Record<string, { title: string; text: string }> = {
   "ask-staff": { title: "Ask the staff", text: "If you're unsure about a machine, ask an instructor. That's what they're there for – and no question is stupid." },
   "quiet-hours": { title: "Avoid the rush hour", text: "If the gym is busy, it can pay off to train outside the busiest times, e.g. early in the morning or late in the evening." },
   shoes: { title: "Stable shoes", text: "Wear closed shoes with a firm sole. Very soft running shoes can make you less stable, e.g. in the leg press." },
-  consistency: { title: "Consistency beats everything", text: "The most important thing is to show up. Two sessions a week, every week, gives more than four sessions in one week followed by a long break." },
+  consistency: { title: "Consistency beats everything", text: "The most important thing is to show up. One session keeps the week going, and many ordinary weeks give more than a few hard ones. If you've been away, just pick up where you left off." },
   "fixed-time": { title: "Give training a fixed time", text: "Put training in your calendar as an appointment with yourself. A fixed time makes it easier to stick to the habit." },
   "see-progress": { title: "See how far you've come", text: "Look under Progress now and then. It's motivating to see how your weights and reps have increased." },
-  "short-session": { title: "A short session counts too", text: "On a busy day, a short session is better than none. Do the first exercises and go home with a clear conscience." },
+  "short-session": { title: "A short session counts too", text: "On a busy day, a short session is better than none. Tap \"Short on time today?\" for 3 exercises × 2 sets. It counts as a full workout." },
   "compare-yourself": { title: "Compare yourself with yourself", text: "Everyone starts somewhere. Measure your progress against yourself a month ago – not against others in the gym." },
 };
 

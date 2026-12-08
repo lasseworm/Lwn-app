@@ -63,8 +63,8 @@ export default async function ProgressPage(props: PageProps<"/fremgang">) {
   }
 
   const { current, previous } = periodRanges(period, now);
-  const cur = summarize(workouts, sets, current, null);
-  const prev = summarize(workouts, sets, previous, null);
+  const cur = summarize(workouts, sets, current);
+  const prev = summarize(workouts, sets, previous);
   // Tæl det, der er sket: træningsuger = uger med mindst én træning
   const weeksIn = (from: Date, to: Date) =>
     new Set(workouts.filter((w) => new Date(w.finished_at) >= from && new Date(w.finished_at) < to).map((w) => weekKey(new Date(w.finished_at)))).size;
@@ -296,14 +296,12 @@ async function StatTile({
   value,
   hint,
   delta,
-  deltaIsPoints,
   period,
 }: {
   label: string;
   value: string;
   hint?: string;
   delta: number | null;
-  deltaIsPoints?: boolean;
   period: PeriodKey;
 }) {
   const t = await getT();
@@ -311,7 +309,7 @@ async function StatTile({
   // Tæl det, der er sket: et fald vises ikke (ingen røde pile eller "−50 %")
   const Icon = delta != null && delta > 0 ? TrendingUp : null;
   const text =
-    delta == null ? (value === "0" ? "" : t.progress.newVsNothing(vs)) : delta > 0 ? (deltaIsPoints ? `+${delta} %-point mod ${vs}` : t.progress.change(delta, vs)) : "";
+    delta == null ? (value === "0" ? "" : t.progress.newVsNothing(vs)) : delta > 0 ? t.progress.change(delta, vs) : "";
   return (
     <div className="rounded-2xl border border-border bg-surface p-4">
       <p className="text-sm font-semibold text-muted">{label}</p>

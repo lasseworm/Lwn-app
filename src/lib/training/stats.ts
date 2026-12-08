@@ -46,30 +46,13 @@ export type Summary = {
   sets: number;
   /** Samlet løftet vægt (kg × reps) – kropsvægtssæt tæller 0 */
   volumeKg: number;
-  /** Andel af planlagte pas gennemført (0–1), eller null hvis intet er planlagt */
-  regularity: number | null;
 };
 
-export function summarize(
-  workouts: WorkoutRow[],
-  sets: SetRow[],
-  range: Range,
-  sessionsPerWeek: number | null,
-  /** Programmet startede: dage før dette tæller ikke som "planlagt" */
-  plannedSince?: Date | null,
-): Summary {
+export function summarize(workouts: WorkoutRow[], sets: SetRow[], range: Range): Summary {
   const ids = new Set(workouts.filter((w) => inRange(w.finished_at, range)).map((w) => w.id));
   const work = sets.filter((s) => ids.has(s.workout_id) && isWorkSet(s));
   const volumeKg = Math.round(work.reduce((sum, s) => sum + (s.weight_kg ?? 0) * s.reps, 0));
-
-  let regularity: number | null = null;
-  if (sessionsPerWeek && sessionsPerWeek > 0) {
-    const start = plannedSince && plannedSince > range.from ? plannedSince : range.from;
-    const days = Math.max(0, (range.to.getTime() - start.getTime()) / DAY);
-    const planned = (sessionsPerWeek * days) / 7;
-    regularity = planned >= 1 ? Math.min(1, ids.size / planned) : null;
-  }
-  return { sessions: ids.size, sets: work.length, volumeKg, regularity };
+  return { sessions: ids.size, sets: work.length, volumeKg };
 }
 
 /** Ændring i procent (afrundet); null hvis der intet var at sammenligne med */
