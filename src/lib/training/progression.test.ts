@@ -159,6 +159,49 @@ describe("evaluate – dobbelt progression", () => {
   });
 });
 
+describe("evaluate – tællere (spec afsnit 6)", () => {
+  const ev = (s: ProgressState, performed: PerformedSet[], lastFeedback: "let" | "passende" | "tung" | null = null) =>
+    evaluate(s, prescribe(s, plan, "weighted", stack, NOW), plan, "weighted", stack, performed, { lastFeedback });
+
+  it("under bunden én gang: samme vægt, tælleren går op", () => {
+    const next = ev(state({ current_weight_kg: 21, current_reps: 8 }), [...sets(2, 21, 8), { weight: 21, reps: 6, completed: true }]);
+    expect(next).toMatchObject({ current_weight_kg: 21, current_reps: 8, below_min_count: 1 });
+  });
+
+  it("under bunden to gange i træk: ét trin ned, reps til bunden", () => {
+    const next = ev(state({ current_weight_kg: 21, current_reps: 9, below_min_count: 1 }), [...sets(2, 21, 9), { weight: 21, reps: 6, completed: true }]);
+    expect(next).toMatchObject({ current_weight_kg: 14, current_reps: 8, below_min_count: 0 });
+  });
+
+  it("en god træning nulstiller tælleren", () => {
+    const next = ev(state({ current_weight_kg: 21, current_reps: 8, below_min_count: 1 }), sets(3, 21, 8));
+    expect(next).toMatchObject({ current_weight_kg: 21, current_reps: 9, below_min_count: 0 });
+  });
+
+  it("lettere vægt end foreskrevet tæller ikke som under bunden", () => {
+    const next = ev(state({ current_weight_kg: 21, current_reps: 8, below_min_count: 1 }), sets(3, 14, 6));
+    expect(next).toMatchObject({ current_weight_kg: 21, below_min_count: 0 });
+  });
+
+  it("laveste vægt: ingen nedsættelse under stakken", () => {
+    const next = ev(state({ current_weight_kg: 7, current_reps: 8, below_min_count: 1 }), sets(3, 7, 5));
+    expect(next?.current_weight_kg).toBe(7);
+  });
+
+  it("Let ved toppen to gange i træk: ét trin op, selvom ikke alle sæt nåede toppen", () => {
+    const s1 = state({ current_weight_kg: 21, current_reps: 12 });
+    const first = ev(s1, [{ weight: 21, reps: 12, completed: true }, { weight: 21, reps: 11, completed: true }, { weight: 21, reps: 12, completed: true }], "let");
+    expect(first).toMatchObject({ current_weight_kg: 21, easy_top_count: 1 });
+    const second = ev(state({ ...first!, last_performed_at: daysAgo(2) }), [{ weight: 21, reps: 12, completed: true }, { weight: 21, reps: 10, completed: true }, { weight: 21, reps: 12, completed: true }], "let");
+    expect(second).toMatchObject({ current_weight_kg: 28, current_reps: 8, easy_top_count: 0 });
+  });
+
+  it("Let uden at nå toppen tæller ikke", () => {
+    const next = ev(state({ current_weight_kg: 21, current_reps: 9, easy_top_count: 1 }), sets(3, 21, 9), "let");
+    expect(next).toMatchObject({ current_weight_kg: 21, current_reps: 10, easy_top_count: 0 });
+  });
+});
+
 describe("evaluate – Progression virkede ikke (hold_level)", () => {
   it("trykket: hold_level slås til, og intet andet ændres", () => {
     const s = state({ current_weight_kg: 28, current_reps: 8, last_successful_weight_kg: 21, last_successful_reps: 12, last_successful_sets: 3 });

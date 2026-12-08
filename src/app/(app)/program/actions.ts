@@ -8,6 +8,7 @@ import { loadCatalog, loadGymEquipment, loadPreferences, openWorkout } from "@/l
 import { valueKind } from "@/lib/training/onboarding";
 import { loadStartWeights, swKey } from "@/lib/training/onboarding-data";
 import { getT } from "@/i18n/server";
+import { loadActiveBlock } from "@/lib/training/block-data";
 
 const EXPERIENCE = ["beginner", "returning", "intermediate"] as const;
 const GOALS = ["strength", "muscle", "health", "habit"] as const;
@@ -164,9 +165,19 @@ export async function startWorkout(formData: FormData) {
     .maybeSingle();
   if (!day || day.programs?.user_id !== user.id) redirect("/program");
 
+  // Forløbet: gennemført → vis afslutningen; sidste træningsuge → testuge
+  const block = await loadActiveBlock(supabase, user.id);
+  if (block?.state.done) redirect("/forloeb");
+
   const { data: workout, error } = await supabase
     .from("workouts")
-    .insert({ user_id: user.id, gym_id: day.programs?.gym_id ?? null, program_day_id: day.id })
+    .insert({
+      user_id: user.id,
+      gym_id: day.programs?.gym_id ?? null,
+      program_day_id: day.id,
+      user_block_id: block?.userBlockId ?? null,
+      kind: block?.state.isTestWeek ? "test" : "program",
+    })
     .select("id")
     .single();
   if (error || !workout) {

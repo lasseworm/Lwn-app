@@ -19,6 +19,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getLocale, getT } from "@/i18n/server";
 import { proVisibleFor } from "@/lib/pro-access";
 import { loadOnboarding } from "@/lib/training/onboarding-data";
+import { loadActiveBlock } from "@/lib/training/block-data";
+import { BlockProgress } from "@/components/block-progress";
 import { startOnboardingVisit } from "../opstart/actions";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -54,7 +56,7 @@ export default async function HomePage() {
       ).count ?? 0
     : 0;
 
-  const [program, open] = await Promise.all([loadActiveProgram(supabase, user.id, t), openWorkout(supabase, user.id)]);
+  const [program, open, block] = await Promise.all([loadActiveProgram(supabase, user.id, t), openWorkout(supabase, user.id), loadActiveBlock(supabase, user.id)]);
   const next = program ? await nextProgramDay(supabase, user.id, program.days) : null;
   const last = next && !open ? await lastFinishedSession(supabase, user.id) : null;
   const advice = next ? restAdvice(last, dayMuscles(next)) : null;
@@ -113,9 +115,8 @@ export default async function HomePage() {
 
   // Din plan: uge regnes fra programmets start, dag = placering i programmet
   const planDay = open ? program?.days.find((d) => d.id === open.program_day_id) ?? null : next;
-  const planWeek = program?.generated_at
-    ? Math.floor((now.getTime() - new Date(program.generated_at).getTime()) / (7 * 86_400_000)) + 1
-    : 1;
+  // Uge regnes i træningsuger i forløbet (uger uden træning forlænger bare forløbet)
+  const planWeek = block?.state.currentWeek ?? 1;
   const planDayNumber = planDay && program ? program.days.findIndex((d) => d.id === planDay.id) + 1 : 0;
   const returning = done.length > 0;
 
@@ -176,6 +177,11 @@ export default async function HomePage() {
               {onb?.status === "completed" ? t.opstart.seeLevel : t.opstart.homeStart}
               <ArrowRight aria-hidden size={20} />
             </ButtonLink>
+          ) : block?.state.done && next ? (
+            <ButtonLink href="/forloeb" className="shadow-lg shadow-accent/20">
+              {t.blocks.seeBlock}
+              <ArrowRight aria-hidden size={20} />
+            </ButtonLink>
           ) : next ? (
             <form action={startWorkout}>
               <input type="hidden" name="dayId" value={next.id} />
@@ -215,6 +221,7 @@ export default async function HomePage() {
         <h2 id="plan-heading" className="text-2xl font-bold">
           {t.home.yourPlan}
         </h2>
+        {block && program && <BlockProgress t={t} active={block} />}
         {planDay ? (
           <>
             <Link href="/program" className="flex min-h-20 items-center gap-4 rounded-2xl border border-border bg-surface p-4 hover:border-accent/50">

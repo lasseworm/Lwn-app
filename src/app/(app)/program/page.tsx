@@ -7,6 +7,8 @@ import { restAdvice, restFriendlyDay } from "@/lib/training/recovery";
 import { RestNotice } from "@/components/rest-notice";
 import { getT } from "@/i18n/server";
 import { loadOnboarding } from "@/lib/training/onboarding-data";
+import { blockGoal, blockName, loadActiveBlock } from "@/lib/training/block-data";
+import { BlockProgress } from "@/components/block-progress";
 import { redirect } from "next/navigation";
 import { GenerateForm } from "./generate-form";
 import { startWorkout } from "./actions";
@@ -95,6 +97,7 @@ export default async function ProgramPage(props: PageProps<"/program">) {
 
   const missing = typeof sp.mangler === "string" ? sp.mangler.split(",").map((g) => t.program.muscleGroups[g] ?? g) : [];
   const isNew = sp.ny === "1";
+  const block = await loadActiveBlock(supabase, user.id);
 
   // Hvile: rammer næste pas de samme muskler som sidste pas for under 48 timer siden?
   const last = open ? null : await lastFinishedSession(supabase, user.id);
@@ -114,6 +117,13 @@ export default async function ProgramPage(props: PageProps<"/program">) {
         {t.program.version(program.version ?? 1, program.generated_at ? new Date(program.generated_at).toLocaleDateString(t.intl) : "")}
       </p>
 
+      {isNew && block && (
+        <Card className="space-y-2 border-accent/60">
+          <p className="text-lg font-semibold">{t.blocks.intro(blockName(t, block.block), block.block.weeks, blockGoal(t, block.block).toLowerCase())}</p>
+          <p className="text-sm text-muted">{t.blocks.noLoss}</p>
+        </Card>
+      )}
+      {!isNew && block && <BlockProgress t={t} active={block} />}
       {isNew && (
         <Card className="border-accent/60">
           <ProgressionExplainer />
