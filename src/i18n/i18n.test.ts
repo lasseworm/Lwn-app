@@ -48,10 +48,11 @@ describe("programdage", () => {
 });
 
 describe("katalog", () => {
-  // Alle slugs fra migrationerne ("('slug', ..." i starten af en linje), undtagen planernes navne
+  // Alle slugs fra migrationerne ("('slug', ..." i starten af en linje), undtagen planernes og forløbenes navne
+  // (forløbene i program_blocks har deres engelske navn i selve tabellen)
   const dir = path.join(__dirname, "../../supabase/migrations");
   const sql = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
-  const slugs = new Set([...sql.matchAll(/^\s*\('([a-z_]+)',/gm)].map((m) => m[1]).filter((s) => s !== "free" && s !== "pro"));
+  const slugs = new Set([...sql.matchAll(/^\s*\('([a-z_]+)',/gm)].map((m) => m[1]).filter((s) => !["free", "pro", "start", "fundament", "byg"].includes(s)));
   const translated = new Set([...Object.keys(CATALOG_EN.machines), ...Object.keys(CATALOG_EN.exercises)]);
 
   it("alle maskintyper og øvelser i databasen har et engelsk navn", () => {
