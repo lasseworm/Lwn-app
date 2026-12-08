@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/gyms";
 import { loadCatalog, loadGymEquipment, loadPreferences } from "@/lib/training/data";
 import { loadTypeFor } from "@/lib/training/generator";
+import { testWeekSets } from "@/lib/training/blocks";
 import { evaluate, prescribe, repStepFor, type PerformedSet, type ProgressState } from "@/lib/training/progression";
 import { afterVisit, estimateFromSets, mergeEstimate, valueKind, type Category, type Feedback } from "@/lib/training/onboarding";
 import { loadOnboarding, loadStartWeights, onboardingCandidates, swKey } from "@/lib/training/onboarding-data";
@@ -139,7 +140,7 @@ export async function finishWorkout(workoutId: string, items: FinishItem[]): Pro
     workout.program_day_id
       ? supabase.from("program_exercises").select("id, exercise_id, sets, rep_min, rep_max").eq("program_day_id", workout.program_day_id)
       : Promise.resolve({ data: [] as { id: string; exercise_id: string | null; sets: number | null; rep_min: number | null; rep_max: number | null }[] }),
-    supabase.from("workout_sets").select("exercise_id, equipment_id, weight_kg, reps, completed, is_warmup, pain_reported").eq("workout_id", workoutId),
+    supabase.from("workout_sets").select("exercise_id, equipment_id, set_index, weight_kg, reps, completed, is_warmup, pain_reported, feedback").eq("workout_id", workoutId),
     supabase.from("exercise_progress").select("*").eq("user_id", user.id),
   ]);
 
@@ -169,6 +170,8 @@ export async function finishWorkout(workoutId: string, items: FinishItem[]): Pro
         ? { sets: pe.sets ?? ex.default_sets, repMin: pe.rep_min ?? ex.default_rep_min, repMax: pe.rep_max ?? ex.default_rep_max, repStep: repStepFor(ex.measure) }
         : { sets: pe?.sets ?? ex.default_sets, repMin: ex.default_rep_min, repMax: ex.default_rep_max, repStep: repStepFor(ex.measure) };
 
+    // Testuge: 1 sæt færre pr. øvelse
+    if (workout.kind === "test") plan.sets = testWeekSets(plan.sets);
     const load = loadTypeFor(ex.machine_type_slug, ex.machine_category, eq.weight_step_kg != null);
     const state = (progressMap.get(key) as ProgressState | undefined) ?? null;
     const p = prescribe(state, plan, load, eq, now);
@@ -184,7 +187,10 @@ export async function finishWorkout(workoutId: string, items: FinishItem[]): Pro
       .map((s) => ({ weight: s.weight_kg, reps: s.reps ?? 0, completed: !!s.completed }));
     const pain = mine.some((s) => s.pain_reported);
 
-    const next = evaluate(state, p, plan, load, eq, performed, { pain, progressionDidNotWork: !!item.progressionDidNotWork });
+    // Let / Passende / Tung på sidste arbejdssæt er et ekstra signal til progressionen
+    const last = [...mine].filter((s) => s.completed && !s.pain_reported).sort((a, b) => (a.set_index ?? 0) - (b.set_index ?? 0)).at(-1);
+    const lastFeedback = last?.feedback === "let" || last?.feedback === "passende" || last?.feedback === "tung" ? last.feedback : null;
+    const next = evaluate(state, p, plan, load, eq, performed, { pain, progressionDidNotWork: !!item.progressionDidNotWork, lastFeedback });
     if (next) progress.push({ exercise_id: ex.id, equipment_id: eq.id, ...next });
   }
 

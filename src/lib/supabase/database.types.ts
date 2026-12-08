@@ -92,14 +92,14 @@ isOneToOne: false
                   ]
                 },"exercise_progress": {
                   Row: {
-                    "baseline_weight_kg": number | null,"current_reps": number | null,"current_sets": number | null,"current_weight_kg": number | null,"equipment_id": string,"exercise_id": string,"hold_level": boolean | null,"last_performed_at": string | null,"last_successful_reps": number | null,"last_successful_sets": number | null,"last_successful_weight_kg": number | null,"user_id": string
+                    "baseline_weight_kg": number | null,"below_min_count": number,"current_reps": number | null,"current_sets": number | null,"current_weight_kg": number | null,"easy_top_count": number,"equipment_id": string,"exercise_id": string,"hold_level": boolean | null,"last_performed_at": string | null,"last_successful_reps": number | null,"last_successful_sets": number | null,"last_successful_weight_kg": number | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "baseline_weight_kg"?: number | null,"current_reps"?: number | null,"current_sets"?: number | null,"current_weight_kg"?: number | null,"equipment_id": string,"exercise_id": string,"hold_level"?: boolean | null,"last_performed_at"?: string | null,"last_successful_reps"?: number | null,"last_successful_sets"?: number | null,"last_successful_weight_kg"?: number | null,"user_id": string
+                    "baseline_weight_kg"?: number | null,"below_min_count"?: number,"current_reps"?: number | null,"current_sets"?: number | null,"current_weight_kg"?: number | null,"easy_top_count"?: number,"equipment_id": string,"exercise_id": string,"hold_level"?: boolean | null,"last_performed_at"?: string | null,"last_successful_reps"?: number | null,"last_successful_sets"?: number | null,"last_successful_weight_kg"?: number | null,"user_id": string
                   }
                   Update: {
-                    "baseline_weight_kg"?: number | null,"current_reps"?: number | null,"current_sets"?: number | null,"current_weight_kg"?: number | null,"equipment_id"?: string,"exercise_id"?: string,"hold_level"?: boolean | null,"last_performed_at"?: string | null,"last_successful_reps"?: number | null,"last_successful_sets"?: number | null,"last_successful_weight_kg"?: number | null,"user_id"?: string
+                    "baseline_weight_kg"?: number | null,"below_min_count"?: number,"current_reps"?: number | null,"current_sets"?: number | null,"current_weight_kg"?: number | null,"easy_top_count"?: number,"equipment_id"?: string,"exercise_id"?: string,"hold_level"?: boolean | null,"last_performed_at"?: string | null,"last_successful_reps"?: number | null,"last_successful_sets"?: number | null,"last_successful_weight_kg"?: number | null,"user_id"?: string
                   }
                   Relationships: [
                     {

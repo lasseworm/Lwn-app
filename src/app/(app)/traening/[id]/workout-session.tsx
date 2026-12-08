@@ -76,6 +76,8 @@ const withValue = (r: Row, kind: ValueKind, v: number | null): Row => (kind === 
 
 /** Rækker der beder om Let/Passende/Tung: prøvesættet, og i opstarten alle arbejdssæt */
 const asksFeedback = (r: Row, onboarding: boolean) => !!r.trial || (onboarding && !r.warmup);
+/** Almindelig træning: sidste arbejdssæt kan vurderes som ekstra signal til progressionen */
+const lastWorkIndex = (rows: Row[]) => rows.reduce((last, r, i) => (r.warmup ? last : i), -1);
 
 /** Sæt, der mangler, får værdien fra det seneste vurderede sæt: Let = ét trin op, Passende = samme, Tung = ét ned */
 function applyFeedback(rows: Row[], opt: AltOption, onboarding: boolean): Row[] {
@@ -222,11 +224,14 @@ export function WorkoutSession({
   warmupEnabled,
   nowIso,
   onboarding = null,
+  notice: banner = null,
 }: {
   workoutId: string;
   title: string;
   /** Opstartsbesøg: Let/Passende/Tung efter hvert sæt */
   onboarding?: { estimates: Record<string, number> } | null;
+  /** Fx testugen: kort besked øverst */
+  notice?: { title: string; text: string } | null;
   items: SessionItem[];
   pool: AltOption[];
   logged: LoggedSet[];
@@ -477,6 +482,11 @@ export function WorkoutSession({
         <p className="text-sm text-muted">{t.workout.exerciseOf(index + 1, state.length)}</p>
       </header>
 
+      {banner && (
+        <p className="rounded-2xl border border-accent/50 bg-accent/10 p-4 text-sm">
+          <strong>{banner.title}</strong> {banner.text}
+        </p>
+      )}
       {notice && (
         <p role="status" className="rounded-2xl border border-accent/50 bg-accent/15 p-4 text-sm">
           {notice}
@@ -551,7 +561,8 @@ export function WorkoutSession({
               <ol className="space-y-2">
                 {cur.rows.map((r, ri) => {
                   const label = r.trial ? t.opstart.trialSet : r.warmup ? t.workout.warmup : t.workout.set(setNumberOf(ri));
-                  const ask = asksFeedback(r, mode.onboarding);
+                  const lastWork = !mode.onboarding && !r.warmup && ri === lastWorkIndex(cur.rows);
+                  const ask = asksFeedback(r, mode.onboarding) || lastWork;
                   const following = cur.rows.slice(ri + 1).find((x) => !x.done && (!x.warmup || x.trial));
                   return (
                     <li key={ri} className={`rounded-2xl border p-2 ${r.done ? "border-accent/50 bg-accent/10" : "border-border"}`}>
@@ -597,7 +608,7 @@ export function WorkoutSession({
                         <FeedbackButtons
                           value={r.feedback ?? null}
                           onPick={(fb) => void giveFeedback(ri, fb)}
-                          hint={r.trial ? t.opstart.passendeHint : null}
+                          hint={r.trial || lastWork ? t.opstart.passendeHint : null}
                           next={r.feedback && following ? t.opstart.nextSet(fmtValue(rowValue(following, kind))) : null}
                         />
                       )}

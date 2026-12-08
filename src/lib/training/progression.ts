@@ -3,7 +3,10 @@
  *
  * - Alle sæt nået med rep_max → næste gyldige vægttrin, reps tilbage til rep_min.
  * - Ellers, når alle sæt når målet → +1 rep næste gang (tidsbaserede øvelser: +5 sek.).
- * - Mislykket pas → samme mål igen. Aldrig automatisk nedsættelse eller nulstilling.
+ * - Mislykket pas → samme mål igen. To træninger i træk under bunden af intervallet (med den
+ *   foreskrevne vægt) → ét vægttrin ned (spec "Opstart og perioder", afsnit 6).
+ * - "Let" på sidste sæt ved toppen af intervallet to træninger i træk → ét vægttrin op, også selvom
+ *   ikke alle sæt nåede toppen.
  * - "Progression virkede ikke" → næste gang bruges sidste vellykkede niveau uændret (hold_level).
  *   Når det niveau gennemføres, nulstilles hold_level, og progressionen fortsætter derfra.
  * - Progression sker kun ved gennemførte pas – aldrig pga. kalenderen.
@@ -52,6 +55,10 @@ export type ProgressState = {
   hold_level: boolean | null;
   baseline_weight_kg: number | null;
   last_performed_at: string | null;
+  /** Træninger i træk under bunden af intervallet */
+  below_min_count?: number | null;
+  /** Træninger i træk med "Let" på sidste sæt ved toppen af intervallet */
+  easy_top_count?: number | null;
 };
 
 export type Prescription = {
@@ -69,7 +76,12 @@ export type SessionOutcome = {
   pain?: boolean;
   /** Brugeren trykkede "Progression virkede ikke" for øvelsen i dette pas */
   progressionDidNotWork?: boolean;
+  /** Let / Passende / Tung på sidste arbejdssæt */
+  lastFeedback?: "let" | "passende" | "tung" | null;
 };
+
+/** Antal træninger i træk, der skal til, før vægten justeres af tællerne */
+export const STREAK_TO_ADJUST = 2;
 
 /** Den state der gemmes efter passet (uden last_performed_at, som databasen sætter) */
 export type NextState = Omit<ProgressState, "last_performed_at">;
@@ -163,6 +175,8 @@ export function evaluate(
     last_successful_sets: state?.last_successful_sets ?? null,
     hold_level: state?.hold_level ?? false,
     baseline_weight_kg: state?.baseline_weight_kg ?? null,
+    below_min_count: state?.below_min_count ?? 0,
+    easy_top_count: state?.easy_top_count ?? 0,
   };
 
   // Laveste vægt brugt i et fuldført sæt (konservativt)
@@ -173,6 +187,7 @@ export function evaluate(
       ? null
       : roundKg(load === "assisted" ? Math.max(...weights) : Math.min(...weights));
   const minReps = done.length ? Math.min(...done.map((s) => s.reps)) : 0;
+  const maxReps = done.length ? Math.max(...done.map((s) => s.reps)) : 0;
 
   // Første gang: startvægten bliver baseline og nuværende niveau
   if (load !== "bodyweight" && prev.baseline_weight_kg == null && usedWeight != null) {
@@ -206,9 +221,32 @@ export function evaluate(
       (load === "assisted" ? usedWeight <= roundKg(targetWeight) : usedWeight >= roundKg(targetWeight)));
   const success = allSets && repsOk && weightOk;
 
+  // Tællere: under bunden med den foreskrevne vægt, og "Let" ved toppen
+  const weighted = load !== "bodyweight" && prev.current_weight_kg != null;
+  const below = weighted && weightOk && done.length > 0 && minReps < plan.repMin;
+  const easyTop = weighted && weightOk && outcome.lastFeedback === "let" && maxReps >= plan.repMax;
+  const belowCount = below ? (prev.below_min_count ?? 0) + 1 : 0;
+  const easyCount = easyTop ? (prev.easy_top_count ?? 0) + 1 : 0;
+  const eff = effectiveSettings(settings);
+  /** Ét trin lettere (assisteret: mere hjælp) eller tungere (assisteret: mindre hjælp) */
+  const step = (w: number, dir: "lighter" | "heavier") => {
+    const list = validWeights(eff);
+    const up = dir === "heavier" ? load !== "assisted" : load === "assisted";
+    return up ? (list.find((x) => x > w + 1e-9) ?? null) : (list.filter((x) => x < w - 1e-9).at(-1) ?? null);
+  };
+
   if (!success) {
-    // Lettere end målet eller færre reps/sæt: samme mål igen. Ingen automatisk nedsættelse.
-    return prev;
+    const base = prev.current_weight_kg;
+    if (belowCount >= STREAK_TO_ADJUST && base != null) {
+      const lighter = step(base, "lighter");
+      if (lighter != null) return { ...prev, current_weight_kg: lighter, current_reps: plan.repMin, below_min_count: 0, easy_top_count: 0 };
+    }
+    if (easyCount >= STREAK_TO_ADJUST && base != null) {
+      const heavier = step(base, "heavier");
+      if (heavier != null) return { ...prev, current_weight_kg: heavier, current_reps: plan.repMin, below_min_count: 0, easy_top_count: 0 };
+    }
+    // Ellers samme mål igen
+    return { ...prev, below_min_count: belowCount, easy_top_count: easyCount };
   }
 
   const levelWeight = load === "bodyweight" ? null : usedWeight;
@@ -219,6 +257,8 @@ export function evaluate(
     last_successful_sets: done.length,
     hold_level: false,
     current_sets: plan.sets,
+    below_min_count: 0,
+    easy_top_count: easyCount,
   };
 
   if (minReps >= plan.repMax) {
@@ -243,7 +283,15 @@ export function evaluate(
   } else {
     next.current_weight_kg = levelWeight;
     next.current_reps = clamp(minReps + (plan.repStep ?? 1), plan.repMin, plan.repMax);
+    // "Let" ved toppen to gange i træk: ét trin op, selvom ikke alle sæt nåede toppen
+    const heavier = levelWeight != null && easyCount >= STREAK_TO_ADJUST ? step(levelWeight, "heavier") : null;
+    if (heavier != null) {
+      next.current_weight_kg = heavier;
+      next.current_reps = plan.repMin;
+      next.easy_top_count = 0;
+    }
   }
+  if (next.current_reps === plan.repMin && next.current_weight_kg !== levelWeight) next.easy_top_count = 0;
   return next;
 }
 

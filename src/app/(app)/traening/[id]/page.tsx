@@ -15,6 +15,8 @@ import { loadHistory } from "@/lib/training/history";
 import { loadOnboarding, loadStartWeightRows, loadStartWeights, parsePlan, swKey } from "@/lib/training/onboarding-data";
 import { ONBOARDING } from "@/lib/training/onboarding";
 import { StartWeightList } from "@/components/start-weights";
+import { testWeekSets } from "@/lib/training/blocks";
+import { blockComparison, loadActiveBlock } from "@/lib/training/block-data";
 import { WorkoutSession, type SessionItem, type AltOption, type LoggedSet } from "./workout-session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -45,7 +47,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   if (workout.finished_at && isOnboarding)
     return <OnboardingSummary workoutId={workout.id} visit={workout.onboarding_visit ?? 1} plan={parsePlan(workout.onboarding_plan)} completed={onb?.status === "completed"} />;
   if (workout.finished_at)
-    return <Summary workout={{ id: workout.id, finished_at: workout.finished_at }} title={dayName(t, workout.program_days?.name ?? "")} />;
+    return <Summary workout={{ id: workout.id, finished_at: workout.finished_at, kind: workout.kind }} title={dayName(t, workout.program_days?.name ?? "")} />;
 
   const [catalog, equipment, preferences, { data: planRows }, { data: progressRows }, { data: logged }, { data: profile }] =
     await Promise.all([
@@ -146,7 +148,8 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
       key: pe.id,
       originalExerciseId: pe.exercise_id,
       plan: {
-        sets: pe.sets ?? 3,
+        // Testuge: 1 sæt færre pr. øvelse
+        sets: workout.kind === "test" ? testWeekSets(pe.sets ?? 3) : (pe.sets ?? 3),
         repMin: option.exerciseId === pe.exercise_id ? (pe.rep_min ?? option.repMin) : option.repMin,
         repMax: option.exerciseId === pe.exercise_id ? (pe.rep_max ?? option.repMax) : option.repMax,
         repStep: repStepFor(option.measure),
@@ -179,6 +182,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
     <WorkoutSession
       workoutId={workout.id}
       title={isOnboarding ? visitTitle : dayName(t, workout.program_days?.name ?? "")}
+      notice={workout.kind === "test" ? { title: t.blocks.testWeekTitle, text: t.blocks.testWeek } : null}
       onboarding={isOnboarding ? { estimates: Object.fromEntries(Object.entries(startWeights).map(([k, v]) => [k, v.value])) } : null}
       items={items}
       pool={pool}
@@ -189,7 +193,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   );
 }
 
-async function Summary({ workout, title }: { workout: { id: string; finished_at: string }; title: string }) {
+async function Summary({ workout, title }: { workout: { id: string; finished_at: string; kind: string }; title: string }) {
   const t = await getT();
   const workoutId = workout.id;
   const { supabase, user } = await requireUser();
@@ -222,6 +226,9 @@ async function Summary({ workout, title }: { workout: { id: string; finished_at:
     .select("exercise_id, equipment_id, current_weight_kg, current_reps, hold_level, last_successful_weight_kg, last_successful_reps")
     .eq("user_id", user.id);
   const pMap = new Map((progress ?? []).map((p) => [`${p.exercise_id}|${p.equipment_id}`, p]));
+  // Forløbet: gennemført efter denne træning? Testuge: før/efter for hovedøvelserne
+  const block = await loadActiveBlock(supabase, user.id);
+  const comparison = block && (workout.kind === "test" || block.state.done) ? await blockComparison(supabase, block.userBlockId) : [];
 
   return (
     <main className="space-y-5">
@@ -267,6 +274,28 @@ async function Summary({ workout, title }: { workout: { id: string; finished_at:
         </section>
       )}
 
+      {block?.state.done && (
+        <section className="space-y-3 rounded-2xl border border-accent/60 bg-accent/10 p-5">
+          <h2 className="flex items-center gap-2 text-xl font-bold">
+            <Trophy aria-hidden size={24} className="text-accent-text" />
+            {t.blocks.doneTitle}
+          </h2>
+          <ButtonLink href="/forloeb">{t.blocks.seeBlock}</ButtonLink>
+        </section>
+      )}
+      {comparison.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold">{t.blocks.compareTitle}</h2>
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
+            {comparison.map((c) => (
+              <li key={c.exerciseId} className="px-4 py-3">
+                <span className="block text-base font-semibold">{exerciseName(t, c)}</span>
+                <span className="block text-sm text-muted tabular-nums">{t.blocks.compareLine(fmtKg(t.intl, c.before), fmtKg(t.intl, c.after), c.percent)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {next && <NextMilestoneCard next={next} />}
       {firstTimers.size > 0 && <p className="text-sm text-muted">{t.achievements.baseline}</p>}
       <Card className="p-0">
