@@ -44,8 +44,13 @@ export type Candidate = {
   category: Category;
   beginnerFriendly: boolean;
   isFreeWeight: boolean;
-  /** Kropsvægt (fx glute bridge): til ben/skub/træk vælges maskiner først */
+  /** Kropsvægt (fx glute bridge, planke på måtte) */
   bodyweight?: boolean;
+  /**
+   * Hvor nemt er det at gå til? 0 = maskine man sidder i (mave: også måtte), 1 = kropsvægt eller
+   * stående maskine, 2 = kabel, Smith-maskine og frie vægte. De nemmeste kommer først i opstarten.
+   */
+  ease?: 0 | 1 | 2;
 };
 
 export type StartWeight = { value: number; confidence: Confidence };
@@ -77,6 +82,14 @@ export function planVisit(input: PlanInput): PlannedItem[] {
     for (const cat of CATEGORIES)
       if (!pool.some((c) => c.category === cat)) pool = [...pool, ...input.candidates.filter((c) => c.category === cat)];
   }
+  // Besøg 1: kun maskiner man sidder i (mave: også måtte), hvor kategorien har dem – en blid start
+  if (input.visit === 1) {
+    pool = CATEGORIES.flatMap((cat) => {
+      const inCat = pool.filter((c) => c.category === cat);
+      const easy = inCat.filter((c) => (c.ease ?? 1) === 0);
+      return easy.length ? easy : inCat;
+    });
+  }
   const machines = pool.filter((c) => !c.isFreeWeight);
   for (const cat of CATEGORIES)
     if (!machines.some((c) => c.category === cat)) machines.push(...pool.filter((c) => c.category === cat && c.isFreeWeight));
@@ -90,7 +103,7 @@ export function planVisit(input: PlanInput): PlannedItem[] {
   };
   // Fast tilfældig værdi pr. kandidat, så sorteringen er stabil
   const ranked = pool
-    .map((c) => ({ c, p: priority(c), m: c.bodyweight && c.category !== "core" ? 1 : 0, r: rnd() }))
+    .map((c) => ({ c, p: priority(c), m: c.ease ?? 1, r: rnd() }))
     .sort((a, b) => a.p - b.p || a.m - b.m || a.r - b.r)
     .map((x) => x.c);
 

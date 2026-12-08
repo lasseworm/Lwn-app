@@ -33,6 +33,16 @@ export function equipmentByType(equipment: EquipmentRow[]) {
   return out;
 }
 
+/** Maskiner i kategorien "machine", som man IKKE sidder i (eller er krævende at gå til) */
+const NOT_SEATED = new Set(["assisted_pullup", "hack_squat", "calf_raise_machine", "back_extension", "hip_thrust_machine"]);
+
+/** 0 = sidder i maskinen (mave: også måtte), 1 = kropsvægt/stående maskine, 2 = kabel, Smith, rack, frie vægte */
+function easeOf(ex: CatalogExercise, cat: Category, bodyweight: boolean): 0 | 1 | 2 {
+  if (ex.machine_category === "machine") return NOT_SEATED.has(ex.machine_type_slug) ? 1 : 0;
+  if (bodyweight) return cat === "core" && ex.machine_type_slug === "mat" ? 0 : 1;
+  return 2;
+}
+
 /** Øvelser, centret har udstyr til, med en opstartskategori og ikke fravalgt af brugeren */
 export function onboardingCandidates(catalog: CatalogExercise[], equipment: EquipmentRow[], preferences: Record<string, Preference>): Candidate[] {
   const byType = equipmentByType(equipment);
@@ -42,8 +52,10 @@ export function onboardingCandidates(catalog: CatalogExercise[], equipment: Equi
     if (!cat || !CATEGORIES.includes(cat) || preferences[ex.id]?.excluded) continue;
     const eq = byType.get(ex.machine_type_slug);
     if (!eq) continue;
+    const bodyweight = loadTypeFor(ex.machine_type_slug, ex.machine_category, eq.weight_step_kg != null) === "bodyweight";
     out.push({ exerciseId: ex.id, equipmentId: eq.id, category: cat, beginnerFriendly: ex.beginner_friendly !== false, isFreeWeight: ex.is_free_weight,
-      bodyweight: loadTypeFor(ex.machine_type_slug, ex.machine_category, eq.weight_step_kg != null) === "bodyweight",
+      bodyweight,
+      ease: easeOf(ex, cat, bodyweight),
     });
   }
   return out;
