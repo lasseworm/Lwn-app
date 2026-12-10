@@ -12,7 +12,7 @@ import { Trophy } from "lucide-react";
 import { MilestoneBadge, NextMilestoneCard } from "@/components/achievements";
 import { computeAchievements, nextMilestone, workoutHighlights } from "@/lib/training/achievements";
 import { loadHistory } from "@/lib/training/history";
-import { loadOnboarding, loadStartWeightRows, loadStartWeights, parsePlan, swKey } from "@/lib/training/onboarding-data";
+import { joinList, loadOnboarding, loadStartWeightRows, loadStartWeights, missingConfirmed, parsePlan, swKey } from "@/lib/training/onboarding-data";
 import { ONBOARDING } from "@/lib/training/onboarding";
 import { StartWeightList } from "@/components/start-weights";
 import { testWeekSets } from "@/lib/training/blocks";
@@ -46,7 +46,7 @@ export default async function WorkoutPage(props: PageProps<"/traening/[id]">) {
   const visitTitle = t.opstart.visitOf(workout.onboarding_visit ?? 1, Math.max(onb?.max_visits ?? 6, workout.onboarding_visit ?? 1));
 
   if (workout.finished_at && isOnboarding)
-    return <OnboardingSummary workoutId={workout.id} visit={workout.onboarding_visit ?? 1} plan={parsePlan(workout.onboarding_plan)} completed={onb?.status === "completed"} />;
+    return <OnboardingSummary workoutId={workout.id} visit={workout.onboarding_visit ?? 1} plan={parsePlan(workout.onboarding_plan)} completed={onb?.status === "completed"} extended={onb?.status === "active" && onb.visits_completed >= ONBOARDING.defaultVisits} gymId={workout.gym_id} />;
   if (workout.finished_at)
     return <Summary workout={{ id: workout.id, finished_at: workout.finished_at, kind: workout.kind, short: workout.is_short_session }} title={dayName(t, workout.program_days?.name ?? "")} />;
 
@@ -349,7 +349,7 @@ async function Summary({ workout, title }: { workout: { id: string; finished_at:
 }
 
 /** Efter et opstartsbesøg: hvad appen har lært om niveauet */
-async function OnboardingSummary({ workoutId, visit, plan, completed }: { workoutId: string; visit: number; plan: { exercise_id: string; equipment_id: string }[]; completed: boolean }) {
+async function OnboardingSummary({ workoutId, visit, plan, completed, extended, gymId }: { workoutId: string; visit: number; plan: { exercise_id: string; equipment_id: string }[]; completed: boolean; extended: boolean; gymId: string | null }) {
   const t = await getT();
   const { supabase, user } = await requireUser();
   const [rows, { data: sets }] = await Promise.all([
@@ -359,6 +359,9 @@ async function OnboardingSummary({ workoutId, visit, plan, completed }: { workou
   // Øvelserne fra dette besøg (også et alternativ, man skiftede til)
   const today = new Set([...plan.map((p) => swKey(p.exercise_id, p.equipment_id)), ...(sets ?? []).map((s) => swKey(s.exercise_id ?? "", s.equipment_id ?? ""))]);
   const mine = rows.filter((r) => today.has(swKey(r.exerciseId, r.equipmentId)));
+  // Besøg 6+ uden at være færdig: opstarten er forlænget
+  const extra = extended && !!gymId;
+  const missing = extra && gymId ? await missingConfirmed(supabase, user.id, gymId) : [];
   return (
     <main className="space-y-5">
       <header>
@@ -367,8 +370,16 @@ async function OnboardingSummary({ workoutId, visit, plan, completed }: { workou
         <p className="mt-2 text-base text-muted">{completed ? t.opstart.doneText : t.opstart.summaryText}</p>
       </header>
       <StartWeightList rows={mine} t={t} />
-      {!completed && <p className="text-sm text-muted">{t.opstart.nextVisitHint}</p>}
-      {completed ? <ButtonLink href="/opstart">{t.opstart.seeLevel}</ButtonLink> : <ButtonLink href="/hjem">{t.workout.backHome}</ButtonLink>}
+      {extra ? (
+        <Card className="space-y-2 border-accent/60">
+          <h2 className="text-xl font-bold">{t.opstart.extraTitle}</h2>
+          <p className="text-base leading-relaxed">{t.opstart.extraText(joinList(missing.map((c) => t.opstart.movement[c]), t.opstart.and))}</p>
+          <p className="text-base leading-relaxed text-muted">{t.opstart.extraOr}</p>
+        </Card>
+      ) : (
+        !completed && <p className="text-sm text-muted">{t.opstart.nextVisitHint}</p>
+      )}
+      {completed || extra ? <ButtonLink href="/opstart">{t.opstart.seeLevel}</ButtonLink> : <ButtonLink href="/hjem">{t.workout.backHome}</ButtonLink>}
     </main>
   );
 }

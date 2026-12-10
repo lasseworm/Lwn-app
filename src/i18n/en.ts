@@ -476,6 +476,14 @@ export const en: Dictionary = {
     homeText: "Try the machines at your own pace and find your level.",
     homeDone: "You've found your level. Ready for your first block?",
     homeStart: "Start getting started",
+    extraTitle: "One extra visit",
+    extraText: (cats: string) =>
+      cats ? `The app still needs a reliable weight for ${cats}. So you get an extra visit to try them again.` : "The app is adding an extra visit to be sure of your weights.",
+    extraOr: "You can also start your first block now. The app will then find the last weights in your first workout.",
+    finishNow: "Start your first block now",
+    homeExtra: (cats: string) => (cats ? `An extra visit to find your weight for ${cats}.` : "An extra visit to be sure of your weights."),
+    movement: { ben: "legs", skub: "push", traek: "pull", core: "core" } as Record<string, string>,
+    and: "and",
     value: { kg: (v: string) => `${v} kg`, seconds: (v: string) => `${v} sec`, reps: (v: string) => `${v} reps` },
   },
   blocks: {

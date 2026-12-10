@@ -492,6 +492,14 @@ export const da = {
     homeText: "Prøv maskinerne i dit eget tempo og find dit niveau.",
     homeDone: "Du har fundet dit niveau. Klar til dit første forløb?",
     homeStart: "Kom i gang med opstarten",
+    extraTitle: "Et ekstra besøg",
+    extraText: (cats: string) =>
+      cats ? `Appen mangler stadig en sikker vægt til ${cats}. Derfor får du et ekstra besøg, hvor du prøver dem igen.` : "Appen tager et ekstra besøg for at være sikker på dine vægte.",
+    extraOr: "Du kan også starte dit første forløb nu. Så finder appen de sidste vægte i første træning.",
+    finishNow: "Start dit første forløb nu",
+    homeExtra: (cats: string) => (cats ? `Et ekstra besøg for at finde vægten til ${cats}.` : "Et ekstra besøg for at være sikker på dine vægte."),
+    movement: { ben: "ben", skub: "skub", traek: "træk", core: "mave" } as Record<string, string>,
+    and: "og",
     value: { kg: (v: string) => `${v} kg`, seconds: (v: string) => `${v} sek`, reps: (v: string) => `${v} reps` },
   },
   blocks: {

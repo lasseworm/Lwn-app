@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/gyms";
 import { loadCatalog, loadGymEquipment, loadPreferences, openWorkout } from "@/lib/training/data";
-import { planVisit } from "@/lib/training/onboarding";
+import { ONBOARDING, planVisit } from "@/lib/training/onboarding";
 import { loadOnboarding, loadStartWeights, onboardingCandidates, parsePlan } from "@/lib/training/onboarding-data";
 
 /** Start opstarten (eller fortsæt) */
@@ -25,6 +25,20 @@ export async function skipOnboarding() {
     .upsert({ user_id: user.id, status: "skipped", completed_at: new Date().toISOString() }, { onConflict: "user_id" });
   revalidatePath("/", "layout");
   redirect("/program");
+}
+
+/** Efter de 6 besøg: afslut opstarten nu i stedet for at tage de ekstra besøg (spec 3.2/3.7) */
+export async function finishOnboardingNow() {
+  const { supabase, user } = await requireUser();
+  const onb = await loadOnboarding(supabase, user.id);
+  if (onb?.status === "active" && onb.visits_completed >= ONBOARDING.defaultVisits) {
+    await supabase
+      .from("user_onboarding")
+      .update({ status: "completed", completed_at: new Date().toISOString(), max_visits: onb.visits_completed })
+      .eq("user_id", user.id);
+  }
+  revalidatePath("/", "layout");
+  redirect("/opstart");
 }
 
 /** Planlæg og start næste opstartsbesøg */

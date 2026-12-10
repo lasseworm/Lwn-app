@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { loadTypeFor, type CatalogExercise, type Preference } from "./generator";
-import type { EquipmentRow } from "./data";
+import { loadCatalog, loadGymEquipment, loadPreferences, type EquipmentRow } from "./data";
 import { CATEGORIES, valueKind, type Candidate, type Category, type Confidence, type StartWeight } from "./onboarding";
 
 type Db = SupabaseClient<Database>;
@@ -12,6 +12,25 @@ export type OnboardingRow = { status: "active" | "completed" | "skipped"; visits
 export async function loadOnboarding(supabase: Db, userId: string): Promise<OnboardingRow | null> {
   const { data } = await supabase.from("user_onboarding").select("status, visits_completed, max_visits").eq("user_id", userId).maybeSingle();
   return data ? { ...data, status: data.status as OnboardingRow["status"] } : null;
+}
+
+/** Bevægelseskategorier, centret har udstyr til, men hvor der endnu ikke er en bekræftet startvægt */
+export async function missingConfirmed(supabase: Db, userId: string, gymId: string): Promise<Category[]> {
+  const [catalog, equipment, preferences, sw] = await Promise.all([
+    loadCatalog(supabase),
+    loadGymEquipment(supabase, gymId),
+    loadPreferences(supabase, userId),
+    loadStartWeights(supabase, userId),
+  ]);
+  const candidates = onboardingCandidates(catalog, equipment, preferences);
+  const available = new Set(candidates.map((c) => c.category));
+  const confirmed = new Set(candidates.filter((c) => sw[swKey(c.exerciseId, c.equipmentId)]?.confidence === "bekraeftet").map((c) => c.category));
+  return CATEGORIES.filter((c) => available.has(c) && !confirmed.has(c));
+}
+
+/** "træk og mave" / "ben, træk og mave" */
+export function joinList(names: string[], and: string): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names[names.length - 1]}`;
 }
 
 export const swKey = (exerciseId: string, equipmentId: string) => `${exerciseId}|${equipmentId}`;

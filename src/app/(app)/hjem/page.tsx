@@ -17,7 +17,8 @@ import { ArrowRight, BookOpen, CalendarCheck, ChevronRight, Dumbbell, Flag, Ligh
 import { createClient } from "@/lib/supabase/server";
 import { getLocale, getT } from "@/i18n/server";
 import { proVisibleFor } from "@/lib/pro-access";
-import { loadOnboarding } from "@/lib/training/onboarding-data";
+import { joinList, loadOnboarding, missingConfirmed } from "@/lib/training/onboarding-data";
+import { ONBOARDING } from "@/lib/training/onboarding";
 import { loadActiveBlock } from "@/lib/training/block-data";
 import { BlockProgress } from "@/components/block-progress";
 import { startOnboardingVisit } from "../opstart/actions";
@@ -68,6 +69,11 @@ export default async function HomePage() {
   const onb = !program && onboarded && gym && equipmentCount > 0 ? await loadOnboarding(supabase, user.id) : null;
   const inOnboarding = !program && onboarded && !!gym && equipmentCount > 0 && onb?.status !== "skipped";
   const onbVisit = onb ? Math.min(onb.visits_completed + 1, onb.max_visits) : 1;
+  // Forlænget opstart: sig hvilke kategorier, der mangler en sikker vægt
+  const onbExtra =
+    onb?.status === "active" && onb.visits_completed >= ONBOARDING.defaultVisits && gym
+      ? t.opstart.homeExtra(joinList((await missingConfirmed(supabase, user.id, gym.id)).map((c) => t.opstart.movement[c]), t.opstart.and))
+      : null;
 
   const now = new Date();
   const tip = tipOfTheDay(now, tipsFor(await getLocale()).tips);
@@ -199,7 +205,7 @@ export default async function HomePage() {
             <Dumbbell aria-hidden size={32} className="shrink-0 text-accent" />
             <span className="min-w-0 flex-1">
               <span className="block text-lg font-bold">{onb?.status === "active" ? t.opstart.visitOf(onbVisit, onb.max_visits) : t.opstart.homeTitle}</span>
-              <span className="block text-sm text-muted">{onb?.status === "completed" ? t.opstart.homeDone : t.opstart.homeText}</span>
+              <span className="block text-sm text-muted">{onb?.status === "completed" ? t.opstart.homeDone : (onbExtra ?? t.opstart.homeText)}</span>
             </span>
             <ChevronRight aria-hidden size={22} className="shrink-0 text-muted" />
           </Link>
