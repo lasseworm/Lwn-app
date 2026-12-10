@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Minus, Plus, Square, Timer } from "lucide-react";
@@ -727,11 +728,30 @@ export function WorkoutSession({
 /**
  * Nedtælling til tidsbaserede sæt (fx planke). Bipper og vibrerer, når tiden er gået,
  * så man ikke skal kigge på telefonen undervejs. Sættet markeres stadig selv som udført.
+ * Mens den kører, fylder den hele skærmen med store tal, så den kan ses fra gulvet.
  */
 function HoldTimer({ seconds }: { seconds: number }) {
   const t = useT();
   const [left, setLeft] = useState<number | null>(null);
+  const [showDone, setShowDone] = useState(false);
   const audio = useRef<AudioContext | null>(null);
+
+  // Hold skærmen tændt, mens nedtællingen kører
+  const running = left != null && left > 0;
+  useEffect(() => {
+    if (!running) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    return () => void lock?.release().catch(() => {});
+  }, [running]);
+
+  // "Tiden er gået" bliver stående et øjeblik og lukker så selv
+  useEffect(() => {
+    if (!showDone) return;
+    const id = setTimeout(() => setShowDone(false), 5000);
+    return () => clearTimeout(id);
+  }, [showDone]);
 
   useEffect(() => {
     if (left == null || left <= 0) return;
@@ -741,6 +761,8 @@ function HoldTimer({ seconds }: { seconds: number }) {
 
   useEffect(() => {
     if (left !== 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- viser færdig-skærmen, når tiden rammer 0
+    setShowDone(true);
     try {
       navigator.vibrate?.([300, 150, 300]);
       const ctx = audio.current;
@@ -772,12 +794,59 @@ function HoldTimer({ seconds }: { seconds: number }) {
     } catch {
       audio.current = null;
     }
+    setShowDone(false);
     setLeft(seconds);
   }
 
-  const running = left != null && left > 0;
+  const overlay =
+    (running || showDone) && typeof document !== "undefined"
+      ? createPortal(
+          <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-hero px-6 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white">
+            {running ? (
+              <>
+                <svg viewBox="0 0 100 100" className="w-[min(78vw,60vh)]" aria-hidden>
+                  <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="6" />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="45"
+                    fill="none"
+                    stroke="var(--color-accent)"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    pathLength={100}
+                    strokeDasharray={`${(left / seconds) * 100} 100`}
+                    transform="rotate(-90 50 50)"
+                    className="transition-[stroke-dasharray] duration-1000 ease-linear motion-reduce:transition-none"
+                  />
+                  <text x="50" y="50" textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="34" fontWeight="800" className="font-heading tabular-nums">
+                    {left}
+                  </text>
+                </svg>
+                <button type="button" onClick={() => setLeft(null)} className="flex min-h-14 items-center gap-2 rounded-2xl border border-white/30 px-8 text-lg font-bold">
+                  <Square aria-hidden size={18} fill="currentColor" />
+                  {t.workout.holdStop}
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="flex size-32 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                  <Check aria-hidden size={72} strokeWidth={3} />
+                </span>
+                <p className="max-w-xs text-center text-2xl font-bold leading-snug">{t.workout.holdDone}</p>
+                <button type="button" onClick={() => setShowDone(false)} className="min-h-14 rounded-2xl bg-accent px-10 text-lg font-bold text-accent-foreground">
+                  {t.workout.holdClose}
+                </button>
+              </>
+            )}
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
     <>
+      {overlay}
       <button
         type="button"
         onClick={toggle}
