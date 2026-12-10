@@ -5,10 +5,11 @@ import { Button, ButtonLink, Card } from "@/components/ui";
 import { StartWeightList } from "@/components/start-weights";
 import { requireUser } from "@/lib/gyms";
 import { loadActiveProgram, openWorkout } from "@/lib/training/data";
-import { loadOnboarding, loadStartWeightRows } from "@/lib/training/onboarding-data";
+import { ONBOARDING } from "@/lib/training/onboarding";
+import { joinList, loadOnboarding, loadStartWeightRows, missingConfirmed } from "@/lib/training/onboarding-data";
 import { getT } from "@/i18n/server";
 import { GenerateForm } from "../program/generate-form";
-import { beginOnboarding, skipOnboarding, startOnboardingVisit } from "./actions";
+import { beginOnboarding, finishOnboardingNow, skipOnboarding, startOnboardingVisit } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -97,8 +98,23 @@ export default async function OnboardingPhasePage(props: PageProps<"/opstart">) 
 
   // ------------------------------------------------------------------ I gang
   const visit = Math.min(onb.visits_completed + 1, onb.max_visits);
+  // Forlænget efter 6 besøg: forklar hvorfor, og lad brugeren gå videre selv
+  const extra = onb.visits_completed >= ONBOARDING.defaultVisits;
+  const missing = extra ? await missingConfirmed(supabase, user.id, profile.active_gym_id) : [];
   return (
     <Main title={t.opstart.visitOf(visit, onb.max_visits)}>
+      {extra && (
+        <Card className="space-y-3 border-accent/60">
+          <h2 className="text-xl font-bold">{t.opstart.extraTitle}</h2>
+          <p className="text-base leading-relaxed">{t.opstart.extraText(joinList(missing.map((c) => t.opstart.movement[c]), t.opstart.and))}</p>
+          <p className="text-base leading-relaxed text-muted">{t.opstart.extraOr}</p>
+          <form action={finishOnboardingNow}>
+            <Button type="submit" variant="secondary">
+              {t.opstart.finishNow}
+            </Button>
+          </form>
+        </Card>
+      )}
       {sp.mangler === "1" && (
         <Card className="space-y-4 border-accent/60">
           <p role="status" className="text-base">
