@@ -382,6 +382,7 @@ export const en: Dictionary = {
     holdStop: "Stop countdown",
     holdRemaining: (s: number) => `${s} seconds left`,
     holdDone: "Time's up – mark the set as done",
+    holdClose: "Close",
     done: "Done",
     undo: "Undo",
     prev: "Previous",

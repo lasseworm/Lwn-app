@@ -398,6 +398,7 @@ export const da = {
     holdStop: "Stop nedtælling",
     holdRemaining: (s: number) => `${s} sekunder tilbage`,
     holdDone: "Tiden er gået – markér sættet som udført",
+    holdClose: "Luk",
     done: "Udført",
     undo: "Fortryd",
     prev: "Forrige",
