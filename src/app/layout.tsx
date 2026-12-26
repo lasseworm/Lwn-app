@@ -3,6 +3,7 @@ import { Barlow_Semi_Condensed, Inter } from "next/font/google";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import { getLocale, getT } from "@/i18n/server";
 import { I18nProvider } from "@/i18n/client";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -49,7 +50,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang={locale} className={`${inter.variable} ${heading.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
-        <SerwistProvider swUrl="/sw.js" disable={process.env.NODE_ENV === "development"}>
+        <SerwistProvider swUrl="/sw.js" disable={process.env.NODE_ENV === "development"} register={false}>
+          <ServiceWorkerRegister />
           <I18nProvider locale={locale}>{children}</I18nProvider>
         </SerwistProvider>
       </body>
